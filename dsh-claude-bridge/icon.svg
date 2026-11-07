@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Claude Project Bridge">
+  <rect x="2" y="2" width="60" height="60" rx="15" fill="#141b26"/>
+  <rect x="2.75" y="2.75" width="58.5" height="58.5" rx="14.25" fill="none" stroke="#2b3648" stroke-width="1.5"/>
+  <g stroke="#7aa2ff" stroke-width="3.4" stroke-linecap="round">
+    <path d="M32 12v40"/>
+    <path d="M12 32h40"/>
+    <path d="M18 18l28 28"/>
+    <path d="M46 18L18 46"/>
+  </g>
+  <circle cx="32" cy="32" r="5.6" fill="#dce7ff"/>
+</svg>

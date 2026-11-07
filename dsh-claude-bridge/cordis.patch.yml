@@ -1,0 +1,5 @@
+# Claude Project Bridge: publish the project's Claude skills and agents, and a
+# left-sidebar page that reports CLAUDE.md, .claude/agents and .claude/skills.
+- insert:
+    - id: claude-project-bridge
+      name: '@local/dsh-claude-bridge'

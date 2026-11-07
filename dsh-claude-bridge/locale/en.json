@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Claude Project Bridge",
+    "description": "Publishes .claude/skills and .claude/agents to the session skill catalog and shows CLAUDE.md, agents and skills in a left-sidebar panel."
+  }
+}

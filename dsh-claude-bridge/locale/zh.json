@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Claude 项目桥",
+    "description": "将 .claude/skills 和 .claude/agents 发布到会话技能目录，并在左侧栏面板中显示 CLAUDE.md、代理与技能。"
+  }
+}
