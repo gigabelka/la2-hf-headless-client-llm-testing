@@ -7,6 +7,9 @@ Build the L2 client from [PLANE.md](../../../PLANE.md) in a fixed order that sur
 before any socket exists. This skill owns the **order**; the `l2-guardrails` skill owns the **constraints**
 (offsets, byte counts, opcode values, key order) — read a rule there, never reconstruct it here.
 
+Before scaffolding, create the isolated run directory specified in
+[Run scope and inputs](../../../PLANE.md#run-scope-and-inputs). Create files and run commands there.
+
 ## Build order
 
 Each step ends on a checkable criterion. Do not start a step until the previous criterion holds.
@@ -100,10 +103,10 @@ is owned by `index.ts` and shared into both stages so the report shows one `IDLE
 failure — a non-empty `notes` turns a good run into `FAIL`.
 **Done when** the flow is a single pass with exactly one `=== REPORT ===`.
 
-### 9. Gate 2 — typecheck then run
+### 9. Gate 2 — accept the benchmark run
 
-**Done when** `npx tsc --noEmit` is clean. Then hand off to the `run` skill to execute against the live server;
-on FAIL, hand off to `debug-l2` with the observed symptom.
+Hand off to `run-debugger` for [Acceptance checks](../../../PLANE.md#acceptance-checks).
+Use `debug-l2` to diagnose client failures.
 
 ## Who owns which step (agent chain)
 

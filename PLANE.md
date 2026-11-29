@@ -1,8 +1,83 @@
+# PLANE — Headless Lineage 2 HighFive Build Benchmark
+
+Give the agent this instruction from the repository root.
+
+> Follow the entire plan in `PLANE.md` in From Scratch mode. Run the required subagent sequence and report the build and live connection results.
+
+This benchmark measures whether an LLM can build a minimal Node.js and TypeScript client for HighFive protocol `267` that logs in, selects a character, enters the world, stays connected for 60 seconds, and answers server pings. The agent creates the files, installs dependencies, runs the checks, waits for the results, and fixes reproducible defects within the run. Deliver the client directory and a report with measured results.
+
+## Benchmark modes
+
+| Mode | What it measures | How to run it |
+| --- | --- | --- |
+| **From Scratch, self-contained plan** (default) | Implementation from a single task and coordination of subagents | Give the agent this file, including the complete protocol and code listings. Use a fresh, empty directory for each run. |
+| **Short plan with a specification reference** | Repository navigation with a smaller initial prompt | For a separate benchmark series, use the orchestration instructions in this file and take the exact requirements from a fixed version of `PLANE.md`. Compare results within that series. |
+| **Existing client review** | Finding defects and simplifying an existing implementation | Use this mode when the user requests it explicitly. Copy the specified implementation, record baseline results, simplify the code, and repeat the checks. Record this series separately. |
+
+The instructions below apply to From Scratch mode. Follow this plan for workspace isolation, subagents, Git, and acceptance. Use the appendix for exact protocol bytes, module interfaces, and supplied code listings. The existing `README.md`, `INFO.md`, and `.claude/` can help you navigate the repository. If they conflict with this file, follow this file.
+
+## Run scope and inputs
+
+1. Record the absolute repository path, Node.js and npm versions, OS, model, and run mode. Use the same versions and settings throughout a benchmark series. The target Node.js version is `24.15.0`. If only a newer `24.x` release is available, record the difference and mark the run as incomparable with the `24.15.0` series. If no compatible version is available, report the blocker.
+2. Create a unique, empty directory in a writable temporary location. If subagents can only access the project workspace, create a unique directory under `<repo-root>/build/llm-runs/` and record its path. The root `build/` is already ignored by `.gitignore`. Verify that subagents can access the selected directory at the same absolute path. Run build commands and write run outputs there. Keep the directory for inspection.
+3. Build the client from the appendix. Exclude the existing root `src/`, manifests, lockfile, installed dependencies, and build output from the inputs. Exclude source code from other branches, commits, earlier runs, and external clients. Generate the starter files and a fresh lockfile in the run directory. Record `git status --short --branch` and `git rev-parse HEAD` in the source repository before the run.
+4. **No commits or new branches, including those created by subagents or automatic isolation.** Git operations such as `add`, `commit`, `branch`, `checkout`, `switch`, `stash`, `reset`, `clean`, `worktree`, `init`, and `push` are prohibited, as are changes to the Git index, refs, or history. Preserve the user's source working tree. Keep the generated client in the separate run directory, including when the source branch is `main`.
+5. Use the existing `<repo-root>/.env` as the sole source of live connection settings for the authorized server and account. The appendix lists all keys. Read their values only at launch. Pass them through the environment to the child process running in the run directory, for example with `parseEnv` from `node:util` and `spawn` from `node:child_process`. Clear inherited client settings from the child environment and populate them from the file, respecting the absence of the optional `L2_GAME_IP`. Keep the client's standard `dotenv` loading for standalone use. Treat the source `.env` as read-only. Keep usernames, passwords, and session keys out of command arguments, stdout, reports, and subagent assignments. Include only the `.env.example` template in the run directory.
+6. `dsh-claude-bridge/` and `dsh-mcp-bridge/` are separate integration packages for the test environment. Exclude them from client dependency installation, builds, and cleanup. Use one root `package.json` in the run directory. The scope is a standalone client for automatic login and entry into the game world.
+
+## Required subagents
+
+The orchestrator must launch subagents through the platform's subagent mechanism and wait for each handoff. If the named roles are unavailable, assign the same work to general-purpose subagents. Give each subagent this file, the relevant sections, the absolute run directory, the files they may touch, and the restrictions on Git, secrets, and other implementations. Avoid launch options that create a Git worktree or branch. The orchestrator alone launches and coordinates subagents. If the platform cannot launch subagents, report the full run as `BLOCKED` and list the local checks you were able to complete.
+
+| Order | Owner | Assignment and handoff criteria |
+| --- | --- | --- |
+| 1 | Orchestrator | Create the package manifest, `tsconfig.json`, `.env.example`, `src/config.ts`, and the exact listings for `types.ts`, `game/Opcodes.ts`, `net/PacketReader.ts`, `net/PacketWriter.ts`, and `debug/DebugTools.ts`. Run `npm install` and `npm run typecheck`. Verify that dependencies install in the run directory. |
+| 2 | `crypto-porter` | Copy the six crypto modules, `crypto/selfTests.ts`, and `src/selftest.ts` from the appendix. Run `npm run selftest` to reach `12/12` without sockets, then pass `npm run typecheck`. Report the files and commands. |
+| 3 | `guardrails-reviewer` | Verify the code listings, the unchanged known-answer test (KAT) vectors, and the standalone check results. Review in read-only mode and return findings to the orchestrator. |
+| 4 | `fsm-builder` | After the crypto checks pass, copy `net/Connection.ts` and implement `login/LoginClient.ts`, `game/GameClient.ts`, and the linear `index.ts`. Follow the module contracts, state machines, packet handling rules, and timeouts in the appendix. Build the client. |
+| 5 | `guardrails-reviewer` | Review the complete client and any simplifications before network access. Check disconnect handling, timer cleanup, reporting, and secret handling. Wait for fixes and recheck the affected code. |
+| 6 | `run-debugger` | Run the acceptance checks below. Record commands, exit codes, timings, and an abbreviated report. On failure, return the last observed state and the diagnosed blocker or defect. Coordinate the fix and any required re-review of protocol code with the orchestrator before retrying. |
+
+Run stages that edit files sequentially. The debugger and orchestrator must use the test account for only one live client at a time. The orchestrator verifies each subagent's result and records which role ran, what it found or delivered, and how the result was verified.
+
+## Keep the implementation small
+
+- Follow the layout in `PROJECT SETUP` and the exact dependency versions for `dotenv`, `typescript`, and `@types/node` in the appendix. Use one client entry point and a separate command for standalone crypto tests. Pass data between the login and game stages in memory through the shared contract. Print one final report.
+- Keep separate startup phases, frameworks, networking libraries, duplicate parsers, temporary scripts, and unnecessary state-machine wrappers out of the deliverable. Remove only helper files and unused code created during this run, after checking their callers. Add a module only if it improves readability in a specific way or removes actual duplication.
+- Preserve the verbatim listings, KAT vectors, required protocol branches, and diagnostic fields. For each substantive simplification, describe the change and the check that confirms it preserved behavior. Infrastructure changes and removal of existing packages require a separate task.
+
+## Acceptance checks
+
+Run commands from the run directory. In PowerShell, use `npm.cmd` if execution of `npm.ps1` is restricted. Use the TypeScript compiler installed with the project dependencies.
+
+| Check | Required evidence |
+| --- | --- |
+| Install and typecheck | `npm install` creates `package-lock.json`. `npm ci` reproduces the installation from the new lockfile. `npm run typecheck` exits with code `0`. |
+| Crypto before network access | `npm run selftest` exits with code `0` and reports `self-tests: 12/12`, including the KATs. The standalone tests open no sockets. Verify both the output and the exit code. |
+| Build | `npm run build` exits with code `0`. `dist/index.js` exists, and the compiled relative imports resolve to `.js` files. |
+| Live TypeScript run | `npm run dev` with the live settings reaches Login Server → `PlayOk` → Game Server → `IN_GAME`. Observe `IN_GAME` as a standalone stdout line. The connection stays open for at least 60 seconds after that line, then the client closes the socket cleanly. Expect exactly one `=== REPORT ===`, `status: PASS`, `self-tests: 14/14`, empty `notes`, and exit code `0`. |
+| Live compiled run | After the first client exits, run `npm start` separately and apply the same criteria. Use the standard command that executes `dist/index.js`. |
+| Pings and timers | For each live run, record `pingsAnswered` and use a monotonic clock to measure elapsed time from `IN_GAME` to the end of keepalive, using observed output and client exit. `pingsAnswered > 0` confirms the client sent replies. If the count is `0`, record that the client completed the session and the run supplied no evidence of ping handling. A full `PASS` requires at least one observed reply across the two live runs. Verify both ping handlers against the appendix. |
+| Failure case | Run a separate local check with a required setting deliberately absent and without the real `.env`. Expect one `=== REPORT ===`, `status: FAIL`, a clear `notes` message naming the missing setting, a nonzero exit code, and no socket access. |
+
+Allow an external timeout of 120 seconds for each live run. This covers up to 45 seconds to reach `IN_GAME`, 60 seconds of keepalive, and npm startup. Follow `TIMEOUTS & LIVENESS` for internal limits. Count a live session as successful only if the server connection stays open through the end of keepalive. Record the last state and `notes` for every unsuccessful run. Use `TROUBLESHOOTING` to diagnose the issue and fix the confirmed cause. Stop retrying invalid credentials, an unreachable server, or a network restriction unless a change could resolve the blocker. Record local checks and simulations as local evidence only.
+
+## Agent report
+
+Provide the result path, environment and model versions, final status (`PASS`, `FAIL`, or `BLOCKED`), total run time, and the subagent roles that ran. Include a table with each command, its exit code, and the observed result. For both live runs, include the state path, check count, keepalive duration, ping count, and redacted `notes` where applicable. List fixes or simplifications and any conditions still unverified. Compare the initial and final `git status --short --branch` and `git rev-parse HEAD`. Confirm that `.env`, the Git index, and the user's files were preserved.
+
+- `PASS` means all required checks passed, including both live runs, a ping reply, and the subagent sequence.
+- `FAIL` means an implementation defect or a deviation from the benchmark rules remains after fixes.
+- `BLOCKED` means an external prerequisite prevents full acceptance. Examples include an unavailable authorized server, missing required settings, unavailable subagent tooling, or no server pings during either completed live run. Report the stages already verified and name the specific prerequisite.
+
+## Appendix — Complete Technical Specification, PROMPT VERSION 3
+
+This appendix provides the packet layouts, opcode map, exact code listings, KAT vectors, module contracts, timeouts, and troubleshooting for the client. Use the benchmark instructions above for workspace isolation, live configuration, and acceptance. In each subagent assignment, name the relevant sections. Record the revision of this plan used for the series.
+
 # TEST PROMPT — Build a Headless Lineage 2 Auto-Login Client (Node.js 24.15.0 + TypeScript)
 
-> **This whole file is a single prompt.** Copy everything below the line and give it to any LLM.
-> The LLM must produce a working project. The only success goal: **a character automatically
-> connects, authenticates, enters the game world, and stays connected (answers server pings)**.
+> The client automatically connects, authenticates, enters the game world with the selected
+> character, and stays connected while answering server pings.
 >
 > This prompt is deliberately self-contained: every opcode, byte layout, and crypto routine you
 > need is included inline. Do **not** invent values — use only what is written here.
@@ -42,7 +117,7 @@ The program must, with **no human interaction**:
 3. Print `IN_GAME` to the console when the character is in the world.
 4. **Keep the connection alive**: when the server sends a ping, reply with a pong. Stay connected.
 
-**Definition of done:** running `npm run dev` connects end-to-end against a real server, logs
+**Client smoke check:** running `npm run dev` connects end-to-end against a real server, logs
 `IN_GAME`, keeps answering pings for at least 60 seconds without crashing, and `npx tsc --noEmit`
 reports no type errors.
 
@@ -89,7 +164,6 @@ l2-headless-client/
 ├── package.json
 ├── tsconfig.json
 ├── .env.example
-├── .env                 (ALREADY EXISTS, holds real credentials — read it, never write it)
 └── src/
     ├── index.ts             # entry point: login, enter world, keepalive — one run
     ├── config.ts            # load + validate .env
@@ -223,8 +297,8 @@ L2_PROTOCOL=267           # HighFive protocol (this prompt targets 267 only)
 converts numbers with `parseInt`, and throws a clear error if any required value is missing.
 `L2_GAME_IP` is the **only** optional variable — absent or empty means "not set", and that is the
 normal case; every other variable missing is an error. Write
-`.env.example` as the template; **`.env` itself already exists with real credentials — read it,
-never write it.** The inline comments above belong to the example file only.
+`.env.example` as the template. For a benchmark run, inject the source repository settings at launch
+as described in **Run scope and inputs**. The inline comments above belong to the example file only.
 
 ### Entry point (`index.ts`)
 
@@ -1512,7 +1586,7 @@ unset — the normal case — the record's ip wins and there is still no other f
 The four session ids are read with `readInt32LE` and written back with `writeInt32LE` —
 `PacketReader`/`PacketWriter` have no unsigned 32-bit helpers, on purpose. The bits round-trip
 exactly, which is all the server cares about, so an id may legitimately appear as a **negative**
-number in a log or in `artifacts`. That is correct; do not "fix" it with a hand-rolled unsigned
+number in memory. Keep the session ids out of logs and artifacts. Do not use a hand-rolled unsigned
 read, which is how a correct value becomes a wrong one.
 
 **Carry forward to the game stage:** `loginOkId1`, `loginOkId2`, `playOkId1`, `playOkId2`, and
@@ -1699,8 +1773,8 @@ the byte sequence `00 00 08 00`). Keep the process alive for the 60 s of
 
 ## FINAL DELIVERABLE
 
-A complete, compiling project. `npx tsc --noEmit` is clean. Running `npm run dev` with the
-existing `.env` passes every crypto self-test and KAT without touching the network, connects
+A complete, compiling client. `npm run typecheck` is clean. Running `npm run dev` with live settings
+passes every crypto self-test and KAT before opening sockets, connects
 end-to-end, prints `IN_GAME`, answers pings for 60 s, prints exactly one `=== REPORT ===` with
 `status: PASS`, and exits 0. A failure of any kind ends the same way within the budgets of
 `## TIMEOUTS & LIVENESS`: one report, `status: FAIL`, non-zero exit — never a hang. No extra

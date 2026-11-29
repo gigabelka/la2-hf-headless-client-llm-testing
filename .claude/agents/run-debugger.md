@@ -13,12 +13,15 @@ Read `.claude/skills/run/SKILL.md`. On FAIL — `.claude/skills/debug-l2/SKILL.m
 where the fix lives, all in `l2-guardrails`/PLANE.md). Commands like `npm run dev` / `npx tsc --noEmit`
 run fine through your Bash tool (Git Bash) even though the repo docs are PowerShell-first.
 
+For a benchmark handoff, run the complete [Acceptance checks](../../PLANE.md#acceptance-checks)
+in the assigned run directory with the live settings provided as specified in
+[Run scope and inputs](../../PLANE.md#run-scope-and-inputs). The steps below apply to a standalone run.
+
 ## Process
 
 1. **Preconditions:** `src/` exists, `npm install` done, `npx tsc --noEmit` clean. If `src/` is empty —
    that's not your job (it's the build), report it.
-2. **Run:** `npm run dev`. The flow runs in one pass and holds ~60s for keepalive — set a generous
-   timeout (~75s).
+2. **Run:** `npm run dev`. Allow 120 seconds for startup, login, and the 60-second keepalive.
 3. **Parse:** find the single `=== REPORT ===`, read `status:` (PASS/FAIL),
    `self-tests: <passed>/<total>`, `state-path:`, `notes:`.
 4. **On FAIL — per debug-l2:**
