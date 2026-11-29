@@ -1,6 +1,0 @@
-{
-  "meta": {
-    "title": "MCP Project Bridge",
-    "description": "Connects the MCP servers a project declares in .mcp.json, publishes their tools as mcp__<server>__<tool>, and shows connection state in a left-sidebar panel."
-  }
-}

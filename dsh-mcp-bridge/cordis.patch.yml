@@ -1,5 +1,0 @@
-# MCP Project Bridge: read the project's .mcp.json, connect those MCP servers,
-# publish their tools to the model, and show them in a left-sidebar panel.
-- insert:
-    - id: mcp-project-bridge
-      name: '@local/dsh-mcp-bridge'
