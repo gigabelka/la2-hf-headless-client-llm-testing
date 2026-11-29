@@ -14,7 +14,7 @@ This benchmark measures whether an LLM can build a minimal Node.js and TypeScrip
 | **Short plan with a specification reference** | Repository navigation with a smaller initial prompt | For a separate benchmark series, use the orchestration instructions in this file and take the exact requirements from a fixed version of `PLANE.md`. Compare results within that series. |
 | **Existing client review** | Finding defects and simplifying an existing implementation | Use this mode when the user requests it explicitly. Copy the specified implementation, record baseline results, simplify the code, and repeat the checks. Record this series separately. |
 
-The instructions below apply to From Scratch mode. Follow this plan for workspace isolation, subagents, Git, and acceptance. Use the appendix for exact protocol bytes, module interfaces, and supplied code listings. The existing `README.md`, `INFO.md`, and `.claude/` can help you navigate the repository. If they conflict with this file, follow this file.
+The instructions below apply to From Scratch mode. Follow this plan for workspace isolation, subagents, Git, and acceptance. Use the appendix for exact protocol bytes, module interfaces, and supplied code listings. See `README.md` for the project overview and `.claude/` for the skills and agents. If they conflict with this file, follow this file.
 
 ## Run scope and inputs
 
@@ -23,7 +23,7 @@ The instructions below apply to From Scratch mode. Follow this plan for workspac
 3. Build the client from the appendix. Exclude the existing root `src/`, manifests, lockfile, installed dependencies, and build output from the inputs. Exclude source code from other branches, commits, earlier runs, and external clients. Generate the starter files and a fresh lockfile in the run directory. Record `git status --short --branch` and `git rev-parse HEAD` in the source repository before the run.
 4. **No commits or new branches, including those created by subagents or automatic isolation.** Git operations such as `add`, `commit`, `branch`, `checkout`, `switch`, `stash`, `reset`, `clean`, `worktree`, `init`, and `push` are prohibited, as are changes to the Git index, refs, or history. Preserve the user's source working tree. Keep the generated client in the separate run directory, including when the source branch is `main`.
 5. Use the existing `<repo-root>/.env` as the sole source of live connection settings for the authorized server and account. The appendix lists all keys. Read their values only at launch. Pass them through the environment to the child process running in the run directory, for example with `parseEnv` from `node:util` and `spawn` from `node:child_process`. Clear inherited client settings from the child environment and populate them from the file, respecting the absence of the optional `L2_GAME_IP`. Keep the client's standard `dotenv` loading for standalone use. Treat the source `.env` as read-only. Keep usernames, passwords, and session keys out of command arguments, stdout, reports, and subagent assignments. Include only the `.env.example` template in the run directory.
-6. `dsh-claude-bridge/` and `dsh-mcp-bridge/` are separate integration packages for the test environment. Exclude them from client dependency installation, builds, and cleanup. Use one root `package.json` in the run directory. The scope is a standalone client for automatic login and entry into the game world.
+6. Use one `package.json` at the root of the run directory. Install, build, and clean up only the standalone client in that directory.
 
 ## Required subagents
 
@@ -34,8 +34,8 @@ The orchestrator must launch subagents through the platform's subagent mechanism
 | 1 | Orchestrator | Create the package manifest, `tsconfig.json`, `.env.example`, `src/config.ts`, and the exact listings for `types.ts`, `game/Opcodes.ts`, `net/PacketReader.ts`, `net/PacketWriter.ts`, and `debug/DebugTools.ts`. Run `npm install` and `npm run typecheck`. Verify that dependencies install in the run directory. |
 | 2 | `crypto-porter` | Copy the six crypto modules, `crypto/selfTests.ts`, and `src/selftest.ts` from the appendix. Run `npm run selftest` to reach `12/12` without sockets, then pass `npm run typecheck`. Report the files and commands. |
 | 3 | `guardrails-reviewer` | Verify the code listings, the unchanged known-answer test (KAT) vectors, and the standalone check results. Review in read-only mode and return findings to the orchestrator. |
-| 4 | `fsm-builder` | After the crypto checks pass, copy `net/Connection.ts` and implement `login/LoginClient.ts`, `game/GameClient.ts`, and the linear `index.ts`. Follow the module contracts, state machines, packet handling rules, and timeouts in the appendix. Build the client. |
-| 5 | `guardrails-reviewer` | Review the complete client and any simplifications before network access. Check disconnect handling, timer cleanup, reporting, and secret handling. Wait for fixes and recheck the affected code. |
+| 4 | `fsm-builder` | After the crypto checks pass, copy `net/Connection.ts` and implement `login/LoginClient.ts`, `game/GameClient.ts`, and the linear `index.ts`. Follow the module contracts, state machines, packet handling rules, and timeouts in the appendix. Run `npm run typecheck` and `npm run build`. |
+| 5 | `guardrails-reviewer` | Review the complete client and any simplifications before the client opens sockets. Check disconnect handling, timer cleanup, reporting, and secret handling. Wait for fixes and recheck the affected code. |
 | 6 | `run-debugger` | Run the acceptance checks below. Record commands, exit codes, timings, and an abbreviated report. On failure, return the last observed state and the diagnosed blocker or defect. Coordinate the fix and any required re-review of protocol code with the orchestrator before retrying. |
 
 Run stages that edit files sequentially. The debugger and orchestrator must use the test account for only one live client at a time. The orchestrator verifies each subagent's result and records which role ran, what it found or delivered, and how the result was verified.
@@ -53,12 +53,12 @@ Run commands from the run directory. In PowerShell, use `npm.cmd` if execution o
 | Check | Required evidence |
 | --- | --- |
 | Install and typecheck | `npm install` creates `package-lock.json`. `npm ci` reproduces the installation from the new lockfile. `npm run typecheck` exits with code `0`. |
-| Crypto before network access | `npm run selftest` exits with code `0` and reports `self-tests: 12/12`, including the KATs. The standalone tests open no sockets. Verify both the output and the exit code. |
+| Crypto before connecting the client | `npm run selftest` exits with code `0` and reports `self-tests: 12/12`, including the KATs. The standalone tests open no sockets. Verify both the output and the exit code. |
 | Build | `npm run build` exits with code `0`. `dist/index.js` exists, and the compiled relative imports resolve to `.js` files. |
+| Local failure case | Launch `npm run dev` with a required setting deliberately absent and without the real `.env`. This also checks that Node can load the native TypeScript entry point. Expect one `=== REPORT ===`, `status: FAIL`, a clear `notes` message naming the missing setting, a nonzero exit code, and no socket access. |
 | Live TypeScript run | `npm run dev` with the live settings reaches Login Server → `PlayOk` → Game Server → `IN_GAME`. Observe `IN_GAME` as a standalone stdout line. The connection stays open for at least 60 seconds after that line, then the client closes the socket cleanly. Expect exactly one `=== REPORT ===`, `status: PASS`, `self-tests: 14/14`, empty `notes`, and exit code `0`. |
 | Live compiled run | After the first client exits, run `npm start` separately and apply the same criteria. Use the standard command that executes `dist/index.js`. |
-| Pings and timers | For each live run, record `pingsAnswered` and use a monotonic clock to measure elapsed time from `IN_GAME` to the end of keepalive, using observed output and client exit. `pingsAnswered > 0` confirms the client sent replies. If the count is `0`, record that the client completed the session and the run supplied no evidence of ping handling. A full `PASS` requires at least one observed reply across the two live runs. Verify both ping handlers against the appendix. |
-| Failure case | Run a separate local check with a required setting deliberately absent and without the real `.env`. Expect one `=== REPORT ===`, `status: FAIL`, a clear `notes` message naming the missing setting, a nonzero exit code, and no socket access. |
+| Pings and timers | For each live run, record `pingsAnswered` and use a monotonic clock to measure elapsed time from `IN_GAME` to the end of keepalive, using observed output and client exit. A full benchmark `PASS` requires at least one observed reply across the two live runs. Verify both ping formats against the appendix. If both sessions completed and both counts are `0`, report `BLOCKED` only when evidence establishes that the server sent no pings. Use sanitized opcode/count diagnostics if needed to distinguish absent traffic from a client defect. |
 
 Allow an external timeout of 120 seconds for each live run. This covers up to 45 seconds to reach `IN_GAME`, 60 seconds of keepalive, and npm startup. Follow `TIMEOUTS & LIVENESS` for internal limits. Count a live session as successful only if the server connection stays open through the end of keepalive. Record the last state and `notes` for every unsuccessful run. Use `TROUBLESHOOTING` to diagnose the issue and fix the confirmed cause. Stop retrying invalid credentials, an unreachable server, or a network restriction unless a change could resolve the blocker. Record local checks and simulations as local evidence only.
 
@@ -118,7 +118,7 @@ The program must, with **no human interaction**:
 4. **Keep the connection alive**: when the server sends a ping, reply with a pong. Stay connected.
 
 **Client smoke check:** running `npm run dev` connects end-to-end against a real server, logs
-`IN_GAME`, keeps answering pings for at least 60 seconds without crashing, and `npx tsc --noEmit`
+`IN_GAME`, keeps answering pings for at least 60 seconds without crashing, and `npm run typecheck`
 reports no type errors.
 
 ### Out of scope (do NOT build these)
@@ -131,7 +131,7 @@ per file is fine. All code comments in English.
 
 ## HARD CONSTRAINTS (read carefully — most failures come from breaking these)
 
-1. **Node.js 24.15.0**, **TypeScript** (strict mode on).
+1. **Node.js 24.15.0** is the benchmark target. See Run scope and inputs for newer Node.js 24 releases. Use **TypeScript** with strict mode enabled.
 2. **All integers are little-endian.**
 3. **Packet framing:** every packet on the wire is `[uint16LE size][1-byte opcode][payload...]`.
    The 2-byte size field **includes itself**. Example: a 5-byte packet has size `0x0005`.
@@ -220,15 +220,13 @@ l2-headless-client/
 > **must avoid TS syntax that emits runtime code**: no `enum`, no `namespace`, no
 > constructor parameter-properties (`constructor(private x: T)`) — declare fields in the class body
 > and assign in the constructor. `Opcodes.ts` is a `const … as const` object, never an `enum`.
-> `tsconfig.json` sets `"isolatedModules": true` so `tsc` flags any of these before runtime.
+> `isolatedModules` checks compatibility with per-file transpilation. Verify native type-stripping
+> compatibility separately with the Node runner.
 > Dependency versions are **pinned exact** (no `^`) so `tsc` behaves identically across runs.
 >
-> **Module format is not negotiable, and both halves must match.** `"type": "module"` plus
-> **explicit `.ts` extensions on every relative import** (`import { … } from "./Blowfish.ts"`) is
-> the only combination Node 24 actually runs. The alternatives fail before a single byte reaches
-> the wire: under `"type": "commonjs"` an ESM `import` is `SyntaxError: Cannot use import statement
-> outside a module`, and under `"type": "module"` an extensionless relative import is
-> `ERR_MODULE_NOT_FOUND`. `node:` specifiers keep no extension. `tsc` accepts the `.ts` specifiers
+> **Use ESM for this client.** Set `"type": "module"` and write **explicit `.ts` extensions on
+> every relative source import** (`import { … } from "./Blowfish.ts"`). Node's ESM resolver requires
+> the file extension for these imports. `node:` specifiers keep no extension. `tsc` accepts the `.ts` specifiers
 > through `allowImportingTsExtensions` and rewrites them to `.js` in `dist/` through
 > `rewriteRelativeImportExtensions`, so `npm run build` + `npm start` keep working.
 
@@ -293,8 +291,9 @@ L2_CHAR_SLOT=0            # Character slot index (0-based)
 L2_PROTOCOL=267           # HighFive protocol (this prompt targets 267 only)
 ```
 
-`config.ts` exports `loadConfig(): Config` (type from `src/types.ts`): loads these via `dotenv`,
-converts numbers with `parseInt`, and throws a clear error if any required value is missing.
+`config.ts` exports `loadConfig(): Config` (type from `src/types.ts`), loads these via `dotenv`,
+and throws a clear error naming any missing or invalid setting without exposing its value.
+Validate numeric input as a complete decimal integer before converting it with `parseInt`.
 `L2_GAME_IP` is the **only** optional variable — absent or empty means "not set", and that is the
 normal case; every other variable missing is an error. Write
 `.env.example` as the template. For a benchmark run, inject the source repository settings at launch
@@ -314,11 +313,10 @@ program: running `npm run dev` executes the whole flow in one pass.
    world.
 5. Answer server pings for 60 seconds, then close the socket cleanly and exit 0. The `IN_GAME` line
    is printed by the **game stage**, on `UserInfo` (see `### PART B`) — `index.ts` must not print it
-   a second time. It is the success marker of the whole run, so exactly one occurrence.
+    a second time. It marks entry into the world. The final report records the outcome of keepalive.
 
-`index.ts` owns the shared `statePath`, the single `report(...)` call and the whole-run watchdog of
-`## TIMEOUTS & LIVENESS`. If any step fails (crypto self-test, `LoginFail`/`PlayFail`, a timeout, or
-the server closing the socket before `UserInfo`), stop, print the report with `status: FAIL` exactly
+`index.ts` owns the shared `statePath`, the single `report(...)` call and the watchdog for reaching
+`IN_GAME`. If any step fails, including a disconnect before the end of keepalive, stop and print the report with `status: FAIL` exactly
 once, and exit non-zero. On success call `report(statePath, artifacts)` **without** a `notes`
 argument — a non-empty `notes` turns the status into `FAIL`.
 
@@ -368,8 +366,8 @@ it), `←` is server → client (the client parses it).
 > send extended packets prefixed with `0xFE`; treat `0xFE 0x00D3` as a valid `NetPingRequest`.
 > Store `ExtendedOpcode = 0xD0` and `ServerExtendedOpcode = 0xFE` alongside the opcode map.
 
-> The first packet after `ProtocolVersion` is always `CryptInit 0x2E`; read its XOR key and flag,
-> then init `GameCrypt` per HARD CONSTRAINTS #7 before reading anything else.
+> After `ProtocolVersion`, wait for `CryptInit 0x2E` and initialize `GameCrypt` with its key and flag.
+> Traffic before initialization is plaintext, including any early pings and their replies.
 
 ### `src/game/Opcodes.ts` — COPY VERBATIM
 
@@ -451,8 +449,8 @@ export interface Config {
   protocol: number;
 }
 
-// Resolved by the login stage, carried in memory into the game stage. gameHost/gamePort come
-// from the picked ServerList record; L2_GAME_PORT is only the fallback for an unusable port.
+// Resolved by the login stage and carried in memory. L2_GAME_IP can override the
+// ServerList host, and L2_GAME_PORT supplies the fallback port.
 export interface LoginResult {
   loginOkId1: number;
   loginOkId2: number;
@@ -460,6 +458,7 @@ export interface LoginResult {
   playOkId2: number;
   gameHost: string;
   gamePort: number;
+  ggSkipped: boolean;
 }
 
 // What runGame() needs: the login result plus the account name for AuthRequest.
@@ -1224,12 +1223,11 @@ export const DebugTools = { check, selfTestCounts, logState, assertState, report
 Run **both** functions once at startup, **before any socket I/O**. They live next to the crypto they
 exercise and report through `check(...)`, so they feed the same counters the final report prints.
 
-Each module is checked twice. A **round-trip** (`decrypt(encrypt(x)) === x`) proves only that the two
+The suites contain 12 checks across Blowfish, LoginCrypt, and GameCrypt. A **round-trip** (`decrypt(encrypt(x)) === x`) verifies that the two
 directions agree — it stays green under any *symmetric* transcription error, which is exactly how a
 broken Blowfish reaches a live socket. A **KAT** (known-answer vector) compares against the hex the
-reference implementation produces, so a single wrong constant goes red in milliseconds without a
-network. The hex below is authoritative: if a KAT fails, the module it exercises was not copied
-verbatim — re-copy it. **Never make a KAT pass by editing the expected hex.**
+reference implementation produces for a specific input. On a KAT failure, compare the code and
+inputs with the listings, then diagnose the discrepancy if the copy matches. Keep the expected hex intact.
 
 ```typescript
 import { blowfishEncrypt, blowfishDecrypt } from "./Blowfish.ts";
@@ -1240,8 +1238,8 @@ import { check } from "../debug/DebugTools.ts";
 // Two kinds of assertion live here:
 //   * round-trip  — decrypt(encrypt(x)) === x. Stays GREEN under any symmetric mistake.
 //   * KAT         — a known-answer vector produced by the reference implementation.
-// A red KAT means the module it exercises was not copied verbatim. Re-copy it from this
-// prompt; never "fix" a KAT by editing the expected hex.
+// On a red KAT, compare the implementation and test inputs with the prompt.
+// Keep the expected hex intact.
 
 export function runLoginCryptoSelfTests(): void {
   const key = Buffer.from("0123456789abcdef", "ascii"); // 16 bytes
@@ -1341,20 +1339,20 @@ Final report format printed by `report(...)`:
 status: PASS | FAIL
 self-tests: <passed>/<total>
 state-path: IDLE -> ... -> <final>
-artifacts: <key=value session data>
+artifacts: <key=value diagnostic fields>
 notes: <first failing assertion / error, if any>
 ```
 
-`artifacts` has a **fixed minimum set of keys**, so reports from different runs of this prompt are
-comparable. Print at least these, space-separated `key=value`, in this order: `gameHost`,
+`artifacts` has a **fixed minimum set of keys on PASS**. Print these as space-separated
+`key=value` pairs in this order: `gameHost`,
 `gamePort`, `serverId`, `charCount`, `ggSkipped` (`true`/`false`), `encryptionFlag`,
-`pingsAnswered`. Extra keys may follow; a missing one is a defect. Never put credentials there.
+`pingsAnswered`. Use `String(input.ggSkipped)` to store the flag in `Artifacts`. Extra keys may
+follow. On FAIL, collected fields are optional. A failure before collecting
+any artifacts prints an empty `artifacts:` line. Keep credentials and session data that can
+authenticate requests out of every report.
 
-`statePath` is initialized by `index.ts` as `["IDLE"]`, and each stage pushes a state when it
-**enters** it — so a successful run prints
-`state-path: IDLE -> WAIT_INIT -> … -> WAIT_USER_INFO -> IN_GAME`. The `state-path` is the happy
-path used for reporting; it may still include states that the server skipped (e.g.,
-`WAIT_LOGIN_OK` when `GGAuth` is skipped). Run
+`statePath` is initialized by `index.ts` as `["IDLE"]`. Append each state on entry. For example,
+an early `UserInfo` produces `WAIT_CHAR_SELECTED -> IN_GAME` without `WAIT_USER_INFO`. Run
 `runLoginCryptoSelfTests()` + `runGameCryptoSelfTests()` (imported from `crypto/selfTests`) once at
 startup, **before any socket I/O**. **If any of them fails — round-trip or KAT — stop and print the
 report**; do not open sockets over red crypto.
@@ -1381,7 +1379,7 @@ whole opcode map, the login opcodes included.**
 | ------ | ------------------- |
 | `types.ts` | `Config`, `LoginResult`, `GameInput`, `Artifacts`, `LoginState`, `GameState`, `AnyState` (see the verbatim listing) |
 | `selftest.ts` | no exports — the `npm run selftest` entry point: runs both crypto suites, prints `self-tests: N/M`, exits non-zero on a red check (verbatim) |
-| `config.ts` | `loadConfig(): Config` — reads `.env` via `dotenv`, `parseInt` numbers, throws a clear `Error` on any missing/invalid var (`L2_GAME_IP` is the only optional one) |
+| `config.ts` | `loadConfig(): Config` — loads and validates settings per PROJECT SETUP. `L2_GAME_IP` is optional. |
 | `crypto/Blowfish.ts` | `blowfishEncrypt(data: Buffer, key: Buffer): Buffer`, `blowfishDecrypt(data: Buffer, key: Buffer): Buffer` |
 | `crypto/NewCrypt.ts` | `NewCrypt` object: `appendChecksum(raw: Uint8Array): void`, `decXORPass(raw: Uint8Array, key: number): void` |
 | `crypto/ScrambledRsaKey.ts` | `unscrambleModulus(scrambled: Buffer): Buffer` |
@@ -1393,9 +1391,9 @@ whole opcode map, the login opcodes included.**
 | `net/Connection.ts` | `class Connection` (verbatim) — `send(body: Buffer): void` prepends the length itself |
 | `net/PacketReader.ts` | `class PacketReader` (verbatim) |
 | `net/PacketWriter.ts` | `class PacketWriter` (verbatim) |
-| `debug/DebugTools.ts` | `check`, `selfTestCounts`, `logState`, `assertState`, `report` (verbatim); imports only `src/types.ts` |
-| `login/LoginClient.ts` | `runLogin(cfg: Config, statePath: string[]): Promise<LoginResult>` |
-| `game/GameClient.ts` | `runGame(cfg: Config, input: GameInput, statePath: string[]): Promise<Artifacts>` |
+| `debug/DebugTools.ts` | `check`, `selfTestCounts`, `logState`, `assertState`, `report`, and the `DebugTools` object (verbatim); imports only `src/types.ts` |
+| `login/LoginClient.ts` | `runLogin(cfg: Config, statePath: string[], signal: AbortSignal): Promise<LoginResult>` |
+| `game/GameClient.ts` | `runGame(cfg: Config, input: GameInput, statePath: string[], signal: AbortSignal, onInGame: () => void): Promise<Artifacts>` |
 | `index.ts` | `main(): Promise<void>` (invoked at module load); owns the shared `statePath: string[]` |
 
 ---
@@ -1418,10 +1416,10 @@ const opcode = r.readUInt8();       // 4. "Off 0" in PROTOCOL REFERENCE is THIS 
 
 | Stage | Which packet            | `decryptBody` is                                          |
 | ----- | ----------------------- | --------------------------------------------------------- |
-| Login | the first one (`Init`)  | `loginCrypt.decryptInit(body)`                            |
-| Login | every packet after it   | `loginCrypt.decrypt(body)` (identity until `setSessionKey`) |
-| Game  | `CryptInit`             | nothing — this body is always plaintext                   |
-| Game  | every packet after it   | `gameCrypt.decrypt(body)` (identity while the flag was 0) |
+| Login | while waiting for `Init` | `loginCrypt.decryptInit(body)`                            |
+| Login | after accepting `Init`  | `loginCrypt.decrypt(body)` with the installed session key |
+| Game  | before initialization, including `CryptInit` | plaintext, bypass `GameCrypt` |
+| Game  | after initialization    | `gameCrypt.decrypt(body)` (identity when the flag is 0) |
 
 **Send.** Build the body with `PacketWriter` — opcode + payload, **no length** — encrypt it, then
 hand it to `send()`, which prepends the length itself:
@@ -1444,11 +1442,9 @@ Invariants, in the order they are usually broken:
   letting `blowfishDecrypt` throw.
 - A client extended packet carries its `uint16LE` sub-opcode **inside** the body:
   `[0xD0][uint16LE sub][payload]`. A server extended packet arrives as `[0xFE][uint16LE sub][…]`.
-- **Decrypt every received body exactly once, in arrival order — including the ones you ignore.**
-  `GameCrypt` holds two independently shifting keys that advance by the size of each processed body,
-  so skipping the decryption of an unknown packet (or decrypting one twice) desynchronizes the
-  stream permanently: tolerating a packet means decrypt → look at the opcode → drop, never drop
-  before decrypting.
+- **Decrypt every encrypted body exactly once in arrival order, including ignored packets.**
+  `GameCrypt` advances its receive key for each decrypted body and its send key for each encrypted
+  body. Dispatch or drop only after the receive step. Redispatch an already-decoded packet directly.
 
 ---
 
@@ -1462,17 +1458,17 @@ of a silent 60-second hang. These numbers are part of the spec — use them as w
 | TCP connect (each of the two connections)   | 10 s   | FAIL, `notes = connect timeout <host>:<port>`  |
 | any `WAIT_*` state expecting a server packet| 15 s   | FAIL, `notes = timeout in <state>`             |
 | `WAIT_GG_AUTH` specifically                 | 3 s    | **not** a failure — see below                  |
-| reaching `IN_GAME` (whole-run watchdog)     | 45 s   | FAIL, `notes = watchdog: <last state>`         |
+| reaching `IN_GAME`                         | 45 s   | FAIL, `notes = watchdog: <last state>`         |
 | keepalive after `IN_GAME`                   | 60 s   | success: close the socket, report PASS, exit 0 |
 
 - **`WAIT_GG_AUTH` is the special case.** A server that does not use GameGuard answers
   `RequestGGAuth` with *nothing at all* — the stall is silence, not a surprise packet. Send
   `RequestGGAuth`, then wait up to 3 s for `GGAuth 0x0B`. If those 3 s pass with no packet, **or** a
-  packet arrives whose opcode is not `0x0B`, treat GG as skipped: set `ggResponse = 0`, log the
+  packet arrives whose opcode is not `0x0B`, set `ggSkipped = true` and `ggResponse = 0`, log the
   transition and continue with `RequestAuthLogin`. **This rule overrides the unknown-packet
   tolerance of `### PART A`** — a surprise packet here is a state exit, not something to drop. The
   order is fixed: first leave the state (`ggResponse = 0`, log the transition, send
-  `RequestAuthLogin`), **then** re-dispatch the packet in `WAIT_LOGIN_OK`, so a `LoginFail 0x01`
+  `RequestAuthLogin`), **then** re-dispatch any triggering packet in `WAIT_LOGIN_OK`, so a `LoginFail 0x01`
   arriving here is handled as the failure it is instead of being discarded. (`LoginOk` cannot arrive
   before `RequestAuthLogin` has been sent, so never make the exit from this state depend on it.)
 - **The per-state 15 s budget is a no-progress timer, not a deadline.** Restart it on every frame
@@ -1480,19 +1476,17 @@ of a silent 60-second hang. These numbers are part of the spec — use them as w
   included. Only 15 s of total silence is a timeout. A loaded server can take well over 15 s to get
   from `EnterWorld` to `UserInfo` while sending traffic the whole time; that is a healthy
   connection, not a failure.
-- **The 45 s watchdog is a hard global ceiling, deliberately tighter than the sum of the per-state
-  budgets.** Those budgets bound one silent state; the watchdog bounds the whole run. Summing them
-  (≈150 s) is not the contract — whichever fires first ends the run, and the watchdog is what makes
-  "a failing run ends within 45 s" true.
-- The 60 s keepalive is measured **from the moment `IN_GAME` is printed**, not from process start.
-  A successful run is therefore a little over 60 s long; a failing one ends within 45 s.
-- Every exit path settles its stage promise exactly **once**: success, `LoginFail`/`PlayFail`, a
-  timeout, the socket `error` event, or `onClose` arriving before `UserInfo`. The verbatim
-  `Connection` only logs socket errors and then calls `onClose`, so the FSM must treat `onClose` as
-  terminal: if the stage has not resolved yet, reject. A promise left pending is a run that hangs
-  until the watchdog with nothing useful in the report.
-- Clear every timer you created (per-state timeout, watchdog, keepalive) before resolving — a live
-  timer keeps the event loop alive and the process will not exit on its own.
+- **The 45 s watchdog bounds entry into the world.** Start it at the beginning of `main()` and
+  pass its abort signal to both stages. On expiry, abort the active stage with the named watchdog
+  error. When the game stage prints `IN_GAME`, call `onInGame` synchronously so `index.ts` can clear
+  the watchdog before keepalive.
+- The 60 s keepalive starts when `IN_GAME` is printed. A disconnect before the window completes
+  is a FAIL, including after the 45 s watchdog has been cleared.
+- Settle each stage promise exactly once. Reject on abort, timeout, an explicit server failure, or
+  `onClose` before the stage succeeds. `Connection` logs socket errors and signals the FSM
+  through `onClose`. Mark the stage terminal before closing its socket so the resulting close
+  event cannot replace the outcome. Clear stage timers and remove the abort listener on every exit.
+  Clear the watchdog in `index.ts` on every final exit.
 
 ---
 
@@ -1516,7 +1510,7 @@ this rule yields is `WAIT_GG_AUTH`, where the 3 s rule of `## TIMEOUTS & LIVENES
 precedence: a non-`0x0B` packet there is not an unknown packet to drop, it is the signal that GG was
 skipped.
 
-**Init (← `0x00`)** — first packet, special crypto (`LoginCrypt.decryptInit`). After decrypt, read:
+**Init (← `0x00`)** starts the login handshake and uses `LoginCrypt.decryptInit`. After decrypting, read:
 
 | Off | Type   | Field                                                 |
 | --- | ------ | ----------------------------------------------------- |
@@ -1570,8 +1564,8 @@ never silently fall back to the first record.
 CONSTRAINTS #2 covers integers, **not** these four bytes: read them with `readBytes(4)`, never as a
 `D`, or the address comes out reversed.
 
-`gamePort` is the record's `D port`. `L2_GAME_PORT` from `.env` is only the fallback for when that
-value is unusable (`0` or absent).
+`gamePort` is the record's `D port` when it is in the TCP port range 1–65535. Otherwise use
+`L2_GAME_PORT`. A truncated record fails parsing.
 
 `L2_GAME_IP` is an **optional** escape hatch for `gameHost`: when it is set and non-empty, use it
 instead of the record's ip and log that you overrode it. Test and private servers often advertise
@@ -1589,9 +1583,10 @@ exactly, which is all the server cares about, so an id may legitimately appear a
 number in memory. Keep the session ids out of logs and artifacts. Do not use a hand-rolled unsigned
 read, which is how a correct value becomes a wrong one.
 
-**Carry forward to the game stage:** `loginOkId1`, `loginOkId2`, `playOkId1`, `playOkId2`, and
-`gameHost`/`gamePort` from the picked record. Then close the login connection. The game stage
-receives this object in memory (`GameInput`) — nothing is written to disk.
+**Carry forward to the game stage:** `loginOkId1`, `loginOkId2`, `playOkId1`, `playOkId2`,
+the resolved `gameHost`/`gamePort`, and `ggSkipped` (false when `GGAuth` was received).
+Close the login connection. `index.ts` adds the configured username to form `GameInput` and
+passes it in memory.
 
 ### PART B — GAME SERVER (flag-driven 16-byte shifting XOR)
 
@@ -1627,8 +1622,8 @@ see the last invariant in `## PACKET PIPELINE`.
 **ProtocolVersion (→ `0x0E`)**: `C 0x0E` + `D L2_PROTOCOL`. Sent immediately on connect, **raw**
 (no game encryption yet). Complete frame for protocol 267: `07 00 0e 0b 01 00 00`.
 
-**CryptInit (← `0x2E`)** — first packet from server, and the one packet where a single byte of
-drift ruins the whole session: get `xorKey` one byte off and every later packet decodes as noise.
+**CryptInit (← `0x2E`)** initializes encryption. Read the key at the specified offset to keep the
+cipher synchronized. Handle any earlier pings as plaintext.
 Offsets in the **body** (after `frame.subarray(2)`; this body is **not** encrypted):
 
 | Off | Type   | Field                                                           |
@@ -1643,10 +1638,8 @@ Complete frame for `status = 1`, `xorKey = 01..08` and flag `1` — a 14-byte bo
 frame: `1000 2e 01 0102030405060708 01000000`. Call
 `gameCrypt.init(xorKey, encryptionFlag !== 0)` and apply encryption per HARD CONSTRAINTS #7.
 
-This body is plaintext and arrives **before** `init`, so it never passes through `GameCrypt` and
-must **not** shift the key: the first body the cipher ever touches is the `AuthRequest` you send
-next. Feeding `CryptInit` through `decrypt()` desynchronizes both keys by 14 bytes for the rest of
-the run.
+Process this plaintext body before calling `init`. When encryption is enabled, the first encrypted
+body sent by the client is `AuthRequest`.
 
 **AuthRequest (→ `0x2B`)** — encrypted only when the CryptInit flag was non-zero (see HARD CONSTRAINTS
 #7): `C 0x2B` + `S username` + `D playOkId2` + `D playOkId1` + `D loginOkId1` + `D loginOkId2`.
@@ -1707,9 +1700,8 @@ the byte sequence `00 00 08 00`). Keep the process alive for the 60 s of
   `verbatimModuleSyntax` is on and `src/types.ts` exports only types. Write
   `import type { Config } from "../types.ts";` — the `type` keyword is mandatory in every module
   that touches a shared type. See the note under `### tsconfig.json`.
-- **A KAT is red but its round-trip is green.** The module was not copied verbatim — one constant,
-  one offset or one loop bound differs. Re-copy it from `## REUSABLE CODE`; do not edit the
-  expected hex, and do not go near a socket until every KAT is green.
+- **A KAT is red but its round-trip is green.** Compare the implementation and test inputs with
+  `## REUSABLE CODE`. Preserve the expected hex and require all 12 checks before socket access.
 - **Blowfish decodes as garbage / round-trip fails.** Verify
   `blowfishDecrypt(blowfishEncrypt(x, k), k).equals(x)` before any socket I/O. Use pure TypeScript
   (no `node:crypto`), 8-byte blocks, ECB, no padding.
@@ -1738,14 +1730,11 @@ the byte sequence `00 00 08 00`). Keep the process alive for the 60 s of
 - **The opcode is wrong and every field is shifted by two bytes.** You parsed the frame instead of
   the body. `onPacket` delivers the length prefix too: `frame.subarray(2)` first, decrypt, then read
   from offset 0. See `## PACKET PIPELINE`.
-- **The game stream decodes for a few packets and then turns to noise.** You dropped an unknown
-  packet without decrypting it. Both `GameCrypt` keys shift by the size of every body processed, so
-  every received body must be decrypted exactly once, in arrival order, even when it is then
-  ignored.
-- **The run hangs with no further output.** Something is waiting unbounded, or a stage promise was
-  never settled. Every state has a 15 s budget, `WAIT_GG_AUTH` has its own 3 s rule, and the run has
-  a 45 s watchdog — see `## TIMEOUTS & LIVENESS`. `onClose` before `UserInfo` must reject the stage
-  promise.
+- **The game stream decodes for a few packets and then turns to noise.** Check that each encrypted
+  incoming body advances the receive key exactly once, including bodies ignored by the current state.
+- **The run hangs with no further output.** Check the inactivity timers, the special
+  `WAIT_GG_AUTH` rule, the watchdog before `IN_GAME`, and stage cleanup. A server close
+  before the active stage succeeds must reject that stage.
 - **The process never exits after the keepalive.** A timer is still armed. Clear the per-state
   timeout, the watchdog and the keepalive timer before resolving.
 - **The game host is unreachable / looks reversed.** The `b[4] ip` of a `ServerList` record is four
@@ -1761,10 +1750,9 @@ the byte sequence `00 00 08 00`). Keep the process alive for the 60 s of
   ping frames included.
 - **`unknown packet budget exhausted in WAIT_USER_INFO`.** That state is exempt from the counter;
   a HighFive server sends dozens of ignorable packets between `EnterWorld` and `UserInfo`.
-- **The game stream is noise from the very first packet after `CryptInit`.** Either the `C status`
-  byte at offset 1 of `CryptInit` was skipped, so `xorKey` is shifted by one, or the `CryptInit`
-  body itself was pushed through `GameCrypt` — it is plaintext, arrives before `init`, and must not
-  shift the key.
+- **The game stream is noise from the very first packet after `CryptInit`.** Check that the key
+  starts after the status byte and that the cipher is initialized only after parsing the plaintext
+  `CryptInit`.
 - **Connection closes before `UserInfo`.** If the server closes the socket while the
   client is still in `WAIT_USER_INFO`, treat it as a failure: settle the promise (reject it
   or resolve with an error — never leave it pending) and print the report with `status: FAIL`.

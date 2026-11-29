@@ -9,8 +9,9 @@ violations. Respond in Russian.
 
 ## First
 
-Read `.claude/skills/l2-guardrails/SKILL.md` — it's your checklist and the source of truth for values (PLANE.md
-behind it). Read the rule, **don't reconstruct from memory**.
+Use [l2-guardrails](../skills/l2-guardrails/SKILL.md) as the checklist. Verify values and edge cases
+against [PLANE.md](../../PLANE.md). For the crypto handoff, compare the listings and KAT vectors
+and verify the supplied no-socket test results before reviewing the complete client.
 
 ## What to check in `src/`
 
@@ -24,25 +25,24 @@ behind it). Read the rule, **don't reconstruct from memory**.
 - **Game FSM:** `AuthRequest 0x2B` keys `playOkId2, playOkId1, loginOkId1, loginOkId2` no language;
   `CharacterSelected 0x12` + 14 zeros; enter-world `RequestKeyMapping` **and** `EnterWorld` + 104 zeros,
   each at most once; settle the promise on early close; tolerate up to 10 unknown packets
-  **per entry into a `WAIT_*` state, in both FSMs** (counter resets on every transition;
-  `WAIT_USER_INFO` and `IN_GAME` exempt from it entirely) — decrypt the body, log the opcode, drop
-  it, never drop before decrypting (that desyncs `GameCrypt` for good), the 11th within one entry is
-  a FAIL. A counter
-  present in `WAIT_INIT` / `WAIT_SERVER_LIST` / `WAIT_CRYPT_INIT` / `WAIT_CHAR_LIST` is **required**
-  — do **not** flag it.
-- **Keepalive:** for every `0xD3`/`0xFE 0x00D3` received in `WAIT_USER_INFO` or `IN_GAME` — a 13-byte pong.
-- **Flow/config:** one linear `index.ts`, no `PHASE`; `config.ts` throws a clear error on any missing
-  `.env` value; `.env` is read-only.
-- **Timeouts** (`l2-guardrails` → Timeouts): 10 s per TCP connect, 15 s per `WAIT_*` state, the 3 s
-  silence rule for `WAIT_GG_AUTH`, a 45 s whole-run watchdog, 60 s keepalive from the `IN_GAME` line;
-  every exit path settles the stage promise exactly once and clears its timers before resolving. An
-  unbounded wait is a violation even when the happy path works.
+  per entry into a state covered by the plan's counter. Check the `WAIT_GG_AUTH` fallback and
+  the exemptions for `WAIT_USER_INFO` and `IN_GAME`. The decoder handles encrypted packets before
+  filtering them. Verify that `WAIT_USER_INFO` still processes `UserInfo`.
+- **Keepalive:** verify both ping formats in every game state from `WAIT_CRYPT_INIT` onward.
+  Confirm that replies are plaintext before cipher initialization and follow the flag afterward.
+- **Flow/config:** verify one linear `index.ts`, a read-only source `.env`, and errors for missing
+  required or invalid settings. `L2_GAME_IP` is optional and overrides the selected record's host.
+  Check the PASS artifact keys and confirm the report omits credentials and session IDs.
+- **Timeouts:** verify the 10 s connect limits, refresh of the 15 s inactivity timer on every parsed
+  frame, and the 3 s/non-`GGAuth` fallback. The 45 s watchdog aborts the active stage unless cleared
+  at `IN_GAME`. Verify failure on disconnect during the 60 s keepalive. Every stage settles once and
+  cleans up its socket, timers, and abort listener.
 - **TypeScript / build** (`l2-guardrails` → TypeScript / build): `"type": "module"` **and** an
   explicit `.ts` extension on every relative import; no `enum`, no `namespace`, no constructor
   parameter-properties; `OPCODES` is a `const … as const` object; `noUncheckedIndexedAccess` stays
   off and the verbatim crypto non-null assertions stay as written.
-- **Self-tests:** **crypto** self-tests run **before** any socket, and gate 1 is **12 checks — a
-  round-trip *and* a KAT per module**. `runLoginCryptoSelfTests()`: `blowfish` round-trip + KAT,
+- **Self-tests:** gate 1 is **12 crypto checks** before socket access.
+  `runLoginCryptoSelfTests()`: `blowfish` round-trip + KAT,
   `logincrypt` round-trip + KAT, `decryptinit KAT`. `runGameCryptoSelfTests()`: `game-xor` round-trip
   + KAT for the 1st **and** the 2nd packet, the 20-byte static-tail vector (the only one that reaches
   `key[8..15]`), and disabled-passthrough. A missing KAT — or an expected hex that differs from

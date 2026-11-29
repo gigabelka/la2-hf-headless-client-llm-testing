@@ -1,11 +1,10 @@
 ---
 name: build-l2
-description: The build order for generating the headless Lineage 2 (HighFive, protocol 267) client from scratch out of PLANE.md — crypto first, self-tests before sockets, then net → login FSM → game FSM → one linear index.ts. Use when src/ is empty/absent, or the user asks to build, scaffold, generate, or start the client from the single prompt.
+description: Build the HighFive client from PLANE.md when asked to generate, scaffold, or benchmark a new client. Run self-tests before implementing the network stages.
 ---
 
-Build the L2 client from [PLANE.md](../../../PLANE.md) in a fixed order that surfaces crypto mistakes
-before any socket exists. This skill owns the **order**; the `l2-guardrails` skill owns the **constraints**
-(offsets, byte counts, opcode values, key order) — read a rule there, never reconstruct it here.
+Follow the [plan](../../../PLANE.md) for benchmark scope, build order, and protocol. Use
+`l2-guardrails` as a checklist for implementation and review.
 
 Before scaffolding, create the isolated run directory specified in
 [Run scope and inputs](../../../PLANE.md#run-scope-and-inputs). Create files and run commands there.
@@ -23,8 +22,7 @@ and the `l2-guardrails` skill. **Done when** you can name the six crypto modules
 ### 2. Scaffold the project
 
 Create `package.json`, `tsconfig.json`, `.env.example`, the `src/` layout
-(`net/ crypto/ login/ game/ debug/`), and **every COPY VERBATIM module that has no crypto dependency**,
-pasted from its PLANE.md listing:
+(`net/ crypto/ login/ game/ debug/`), and these five modules from their PLANE.md listings:
 
 - `src/types.ts` — the only home for shared types;
 - `src/game/Opcodes.ts` — the whole HighFive map (`login.in`/`login.out` + `game.in`/`game.out`),
@@ -33,13 +31,10 @@ pasted from its PLANE.md listing:
 - `src/debug/DebugTools.ts` — imports only `types.ts`, so it compiles before any crypto exists.
 
 Also write `src/config.ts` here (`loadConfig(): Config` per `MODULE CONTRACTS` — `dotenv`, `parseInt`,
-a clear `Error` on any missing/invalid var). The `dev` script is
+a clear `Error` for missing required settings or invalid settings). The `dev` script is
 `node --experimental-strip-types src/index.ts` — **no `ts-node`**; pin dependency versions exact (no `^`).
-`package.json` says `"type": "module"` and **every relative import carries its `.ts` extension** —
-any other combination fails to start (see `l2-guardrails` → TypeScript / build).
-Add a `typecheck` script; run `npm install`. **Never overwrite `.env`** — it holds real credentials; only
-read it. **Done when** `npm install` completes and the five verbatim modules + `config.ts` typecheck on
-their own (errors from files not yet written are expected at this point).
+`package.json` uses `"type": "module"` and every relative source import has a `.ts` extension.
+**Done when** `npm install` and `npm run typecheck` both exit 0 on the scaffold.
 
 ### 3. Crypto first
 
@@ -48,7 +43,7 @@ Copy **verbatim** from PLANE.md `REUSABLE CODE` into `src/crypto/`: `Blowfish.ts
 (`runLoginCryptoSelfTests`/`runGameCryptoSelfTests`, reporting through `check` from
 `debug/DebugTools`, which step 2 already created). Blowfish/NewCrypt/LoginCrypt/GameCrypt are pure TS
 (no `node:crypto`); `RsaCrypt` is the one exception (uses `node:crypto` for RSA-1024, NO_PADDING).
-Also copy `src/selftest.ts` verbatim (PLANE.md `### src/selftest.ts`) — the three-line
+Also copy `src/selftest.ts` verbatim (PLANE.md `### src/selftest.ts`) — the
 `npm run selftest` entry point that runs both suites with no socket. It is what makes gate 1
 checkable before `index.ts` exists.
 **Done when** all six modules + `selfTests.ts` + `selftest.ts` compile.
@@ -59,11 +54,8 @@ This is the **tightest feedback loop** in the build: crypto self-tests run witho
 Run them with **`npm run selftest`** (`src/selftest.ts` from step 3 — `index.ts` does not exist yet
 and is not needed; `npm run dev` would open sockets). A green gate prints `self-tests: 12/12`; the
 run reaches `14/14` only later, once the two socket-phase `check(...)` calls have fired.
-**Done when** `npx tsc --noEmit` is clean **and** all 12 checks pass — every round-trip *and* every
-KAT. The KATs are the ones that matter: a round-trip stays green under any symmetric transcription
-error, a known-answer vector does not. A red KAT means that module was not pasted verbatim — go back
-to step 3, re-copy it, and never make a KAT pass by editing the expected hex. Do not write socket
-code over broken crypto.
+**Done when** `npm run typecheck` exits 0 and all 12 checks pass. If a KAT fails, compare the code
+and inputs with the listings and preserve the expected hex.
 
 ### 5. Net layer
 
@@ -79,10 +71,9 @@ Write `login/LoginClient.ts`: `WAIT_INIT → WAIT_GG_AUTH → WAIT_LOGIN_OK → 
 It imports `OPCODES` from `game/Opcodes.ts` (written in step 2 — PLANE.md keeps the *whole* map there,
 login opcodes included; this one import is the allowed exception to the `login/` ↔ `game/` separation).
 Import `Config` / `LoginResult` from `src/types.ts` — do not redefine them.
-Bound every wait per PLANE.md `## TIMEOUTS & LIVENESS` — including the 3 s exit from `WAIT_GG_AUTH`,
-whose real trigger is silence.
+Follow `TIMEOUTS & LIVENESS`, including both branches of the `WAIT_GG_AUTH` fallback.
 **Done when** it resolves a `LoginResult` carrying `loginOkId1/2`, `playOkId1/2`, `gameHost`, `gamePort`
-(host and port taken from the picked `ServerList` record — see `l2-guardrails` → Flow & config).
+and `ggSkipped`. Resolve the host override and port fallback per the plan.
 
 ### 7. Game FSM → IN_GAME
 
@@ -97,11 +88,10 @@ Every wait is bounded and every exit path settles the promise once (`l2-guardrai
 ### 8. One linear index.ts
 
 Write `index.ts` as a single straight-line `main()`: config → self-tests → `runLogin` → `runGame` → one final
-`report()`. **No `PHASE` env var, no per-stage functions, no per-stage report blocks.** The `statePath` array
+`report()`. Run both stages from the same entry point and print a single report. The `statePath` array
 is owned by `index.ts` and shared into both stages so the report shows one `IDLE → … → IN_GAME` sequence.
-`index.ts` also owns the whole-run watchdog, and passes `notes` to `report(...)` **only** on
-failure — a non-empty `notes` turns a good run into `FAIL`.
-**Done when** the flow is a single pass with exactly one `=== REPORT ===`.
+`index.ts` owns the watchdog to `IN_GAME` and passes `notes` to `report(...)` on failure.
+**Done when** the flow emits one final report and `npm run typecheck` and `npm run build` both pass.
 
 ### 9. Gate 2 — accept the benchmark run
 
@@ -119,7 +109,7 @@ in an agent's report is a recommendation back to the orchestrator, not a direct 
 | 1–2 (scaffold: config, verbatim non-crypto modules, `npm install`) | **orchestrator** (do this before calling `crypto-porter`) | — |
 | 3–4 (crypto + self-tests) | `crypto-porter` | gate 1 green, then `guardrails-reviewer` |
 | 5–8 (net + login/game FSM + linear `index.ts`) | `fsm-builder` | then `guardrails-reviewer` |
-| 9 (typecheck + run against server) | `run-debugger` (via `run`/`debug-l2`) | gate 2 |
+| 9 (full benchmark acceptance) | `run-debugger` | gate 2 |
 
 So a from-scratch build is: orchestrator scaffolds → `crypto-porter` (gate 1) → `guardrails-reviewer` →
 `fsm-builder` → `guardrails-reviewer` → `run-debugger` (gate 2). Re-run `guardrails-reviewer` after any fix

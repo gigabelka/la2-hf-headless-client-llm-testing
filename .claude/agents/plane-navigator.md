@@ -28,9 +28,8 @@ the two is itself worth reporting.
 
 ## Rules
 
-Read-only — don't write code, don't change files, don't run the client. **Don't invent values**: if it's
-not in PLANE.md, say so, don't guess. Don't quote `AuthLogin` plaintext with login/password (`0x5E`/`0x6E`)
-— mark the range if needed, not the values.
+Work read-only. If PLANE.md omits a value, report that gap. Quote specification fields and synthetic
+examples. Keep live credentials, session IDs, and crypto keys out of the reply.
 
 ## Return to the orchestrator
 

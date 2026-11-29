@@ -4,11 +4,10 @@ description: Diagnose a failing run of the headless L2 client by mapping the sym
 argument-hint: "What symptom are you seeing?"
 ---
 
-Diagnose the L2 client symptom: `$ARGUMENTS`. If that is empty — this skill was triggered
-automatically rather than typed as `/debug-l2` — take the symptom from the last `=== REPORT ===`
-block (`notes:`, `state-path:`) and the output above it instead, and say which symptom you picked.
-Source of truth for fixes is the **TROUBLESHOOTING**
-section of [PLANE.md](../../../PLANE.md); constraints are in the `l2-guardrails` skill; build order is `build-l2`.
+Diagnose the symptom in `$ARGUMENTS`. If empty, use the last `=== REPORT ===` block
+(`notes:`, `state-path:`) and preceding output. State the observed symptom.
+Use the troubleshooting section of [PLANE.md](../../../PLANE.md) to verify requirements.
+Use `l2-guardrails` as a checklist and `build-l2` for build order.
 
 ## Process
 
@@ -21,15 +20,12 @@ round-trip — it needs no socket, so it isolates the crypto from every network 
 Run the full suite in isolation with **`npm run selftest`** (`src/selftest.ts`) — no socket is
 opened, unlike `npm run dev`. It also carries the **KATs** (known-answer vectors).
 A round-trip stays green under any symmetric transcription error, so a green round-trip next to a red
-KAT still means broken crypto. If anything goes red, the module was not pasted verbatim — re-copy it
-from PLANE.md, never edit the expected hex, and stop; do not chase the socket over broken crypto.
-Only once all 12 checks stay green do you move to the table below.
+KAT still needs investigation. Compare the code and test inputs with the listings and preserve the
+expected hex. Proceed to network diagnosis after all 12 checks pass.
 
 ### 2. Map the symptom → cause → where the fix lives
 
-The exact values (offsets, byte counts, key tails, field order) live in **one place** — the
-`l2-guardrails` skill, backed by PLANE.md. This table only routes a symptom to the right rule;
-read that rule, don't reconstruct it from memory.
+Use the table to route a symptom to the checklist, then confirm exact values in PLANE.md.
 
 | Symptom | Likely cause | Fix lives in |
 | ------- | ------------ | ------------ |
@@ -49,18 +45,16 @@ read that rule, don't reconstruct it from memory.
 | Run stalls in one state until the watchdog | an unbounded wait, or silence mistaken for a packet (GGAuth) | guardrails → Timeouts |
 | Opcode looks wrong, every field shifted by 2 | frame parsed instead of the body | guardrails → Packet pipeline |
 | Game stream decodes, then turns to noise | an ignored packet was dropped before decryption | guardrails → Packet pipeline |
-| A KAT is red but its round-trip is green | module not pasted verbatim (one constant/offset) | guardrails → Login crypto / Game crypto |
+| A KAT is red but its round-trip is green | implementation or input differs from the reference | PLANE.md → REUSABLE CODE |
 | `npm run dev` dies before any output | module format (`type`, missing `.ts` in an import) | guardrails → TypeScript / build |
-| `IN_GAME` printed but report says FAIL | `notes` passed on a successful run | guardrails → Flow & config |
+| `IN_GAME` printed but report says FAIL | disconnect during keepalive, another runtime error, or informational text passed as `notes` | PLANE.md → TIMEOUTS & LIVENESS / DebugTools |
 
 ### 3. Instrument the failing transition
-The FSM already logs transitions via `logState(from, to)`. Add a temporary hexdump
-(`console.error(buf.subarray(0, n).toString('hex'))`) at the opcode dispatch of the state where it
-stalls, compare the bytes against the PROTOCOL REFERENCE layout for that packet, then remove the
-instrumentation once fixed.
-
-**Never dump the decrypted `AuthLogin` plaintext** — it carries the login/password in ASCII at
-`0x5E`/`0x6E`. If that packet must be inspected, zero those byte ranges before printing.
+Start with state, decoded opcode, and body length. If field bytes are needed, log only explicitly
+selected non-sensitive fields and compare them to the protocol reference. Inspect full packet
+layouts with synthetic inputs. Keep credentials, authentication payloads, session IDs, and
+crypto keys out of diagnostics and reports. Remove temporary instrumentation after verification.
 
 ### 4. Re-run
-After the fix, re-run via the `run` skill and confirm the report flips to `status: PASS`.
+After the fix, repeat the check that failed. For a benchmark, coordinate any required review
+before retrying and follow the plan's acceptance criteria.

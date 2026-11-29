@@ -1,11 +1,10 @@
 ---
 name: l2-guardrails
-description: The HARD CONSTRAINTS and recurring failure modes for the headless Lineage 2 (HighFive, protocol 267) client in this repo. Use whenever writing or reviewing packet framing, opcodes, login/game crypto, the login/game FSMs, or keepalive code — these are the mistakes that make the build fail. Source of truth: PLANE.md.
+description: Checklist for writing or reviewing HighFive packet framing, opcodes, crypto, state machines, and keepalive. Verify requirements against PLANE.md.
 ---
 
 Fast checklist to keep the L2 client build correct. Each item cites where PLANE.md explains it —
-read that section when in doubt; **never invent values.** This skill owns the *constraints*; for the
-*order* of building the client from scratch, use the `build-l2` skill.
+use the plan when a rule needs clarification. For build order, use `build-l2`.
 
 ## Framing & wire format (PLANE.md → HARD CONSTRAINTS)
 - Every packet is `[uint16LE size][1-byte opcode][payload]`; the size field **includes itself**.
@@ -24,25 +23,23 @@ read that section when in doubt; **never invent values.** This skill owns the *c
   parsing the frame directly shifts every field by two bytes — which looks like broken crypto.
 - Send = `PacketWriter` body → `crypt.encrypt(body)` → `conn.send(enc)`. The length is never
   encrypted and is measured on the encrypted body.
-- Login: first packet → `decryptInit`, every later packet → `decrypt` (identity before
-  `setSessionKey`). Game: `CryptInit` is plaintext, everything after it goes through `GameCrypt`.
+- Login: use `decryptInit` while waiting for `Init`, then `decrypt` with the session key.
+  Game: handle traffic as plaintext until `CryptInit` initializes `GameCrypt`.
   Call `setSessionKey` while handling `Init`, before the first send.
-- **Decrypt every received body exactly once, in arrival order — including ignored ones.** Both
-  `GameCrypt` keys shift by the size of each processed body; dropping an unknown packet before
-  decrypting it desyncs the stream for good.
-- Any body handed to Blowfish must be a multiple of 8 — an odd length is a framing bug, fail with
+- **Decrypt each encrypted body exactly once in arrival order, including ignored packets.**
+  `GameCrypt` advances the receive key on decrypt and the send key on encrypt.
+- Any body handed to Blowfish must be a multiple of 8. On an invalid length, fail with
   that length in `notes` instead of letting `blowfishDecrypt` throw.
 
 ## Timeouts (PLANE.md → TIMEOUTS & LIVENESS)
-- 10 s per TCP connect, 15 s per `WAIT_*` state, 45 s whole-run watchdog to `IN_GAME`, then 60 s
-  keepalive counted **from the `IN_GAME` line**. A hang is a bug, never a slow server.
+- Allow 10 s per TCP connect and reset the 15 s inactivity timer on every successfully parsed frame,
+  including ignored packets and pings. The 45 s watchdog ends at `IN_GAME`. A disconnect before
+  the subsequent 60 s keepalive completes fails the run.
 - `WAIT_GG_AUTH` is the exception: silence is the normal answer from a server without GameGuard.
-  After 3 s with no `GGAuth 0x0B` — or on any other opcode — set `ggResponse = 0`, continue, and
-  re-dispatch that packet in the new state. Never wait for "`LoginOk`-shaped data": `LoginOk`
-  cannot arrive before `RequestAuthLogin` is sent.
-- Every exit path settles the stage promise exactly once (success, `LoginFail`/`PlayFail`, timeout,
-  socket `error`, `onClose` before `UserInfo`). Clear every timer before resolving or the process
-  will not exit 0.
+  After 3 s of silence or on any other opcode, set `ggSkipped = true` and `ggResponse = 0`.
+  Send `RequestAuthLogin`, then redispatch any triggering packet in `WAIT_LOGIN_OK`.
+- Settle each stage exactly once. On abort, timeout, or early socket close, reject and clean up
+  the socket, timers, and abort listener. See the plan for watchdog ownership.
 
 ## Opcodes (PLANE.md → OPCODE MAP)
 - Use the **HighFive** map from PLANE.md, **never textbook L2 opcodes**. Wrong opcodes = silent
@@ -53,10 +50,8 @@ read that section when in doubt; **never invent values.** This skill owns the *c
 - Copy Blowfish / NewCrypt / ScrambledRsaKey / RsaCrypt / LoginCrypt / GameCrypt **verbatim**. Blowfish is
   ECB, no padding, 8-byte blocks, pure TS (no `node:crypto`); RsaCrypt is the exception and uses `node:crypto`
   for RSA. `GameCrypt.ts` lives at `src/crypto/GameCrypt.ts`.
-- Self-tests run **before any socket I/O**, and each module is checked twice — round-trip **and**
-  KAT (known-answer vector). A round-trip stays green under any *symmetric* transcription error, so
-  the KAT is what actually guards the copy. A red KAT = not pasted verbatim; re-copy the module and
-  **never** edit the expected hex.
+- Require all 12 standalone crypto checks **before any socket I/O**. On a KAT failure, compare
+  the listing and inputs while preserving the expected hex.
   - `runLoginCryptoSelfTests()`: Blowfish round-trip + KAT, LoginCrypt round-trip + KAT,
     `decryptInit` KAT.
   - `runGameCryptoSelfTests()`: GameCrypt round-trip + KAT for the 1st and 2nd packet, the 20-byte
@@ -64,7 +59,7 @@ read that section when in doubt; **never invent values.** This skill owns the *c
 - RSA: unscramble the 128-byte modulus first, `RSA_NO_PADDING`, 128-byte plaintext with login at
   `0x5E`, password at `0x6E` (ASCII).
 - Outgoing login packets after the session key: pad to 4, append 8 zero bytes, pad to 8, write the XOR
-  checksum into the 4 bytes before the final pad, then Blowfish-encrypt. Length prefix is measured on
+  checksum into the last 4 bytes of the final padded body, then Blowfish-encrypt. Length prefix is measured on
   the **encrypted** body.
 - Skipped GGAuth: see Timeouts above — the trigger is 3 s of silence (or any non-`GGAuth` opcode),
   not "`LoginOk`-shaped data".
@@ -85,47 +80,46 @@ read that section when in doubt; **never invent values.** This skill owns the *c
   straight to `IN_GAME`. Waiting for a *second* `0x32` is the bug here: it never comes, and
   `WAIT_USER_INFO` times out on a healthy connection. Still **guard RequestKeyMapping/EnterWorld to
   send at most once**.
-- Tolerate up to 10 unknown packets **per entry into a `WAIT_*` state** (in both FSMs, not just
-  around character selection; the counter resets on every transition): decrypt the body, log the
+- Tolerate up to 10 unknown packets per entry into a state covered by the plan's counter. Follow the
+  special transition rule in `WAIT_GG_AUTH`. For states with a counter, decode the body, log the
   opcode, drop it; the 11th within one entry is a FAIL carrying the opcode and the state.
   `WAIT_USER_INFO` and `IN_GAME` are **exempt from the counter entirely** — a HighFive server sends
   dozens of ignorable packets between `EnterWorld` and `UserInfo`, so a budget there fails a correct
-  client; in those two states drop every non-ping packet silently and don't count it.
+  client. Handle expected packets, including `UserInfo` in `WAIT_USER_INFO`, and drop only
+  unexpected packets silently. Handle pings in every game state without counting them.
 - `assertState` guards a transition, never an incoming opcode. Used as a packet filter it turns
   every documented edge case (skipped `GGAuth`, skipped `CharSelected`) into a crash.
-- If the server closes before `UserInfo`, settle the run promise (never leave it pending) and report FAIL.
+- Reject on a server close before the end of keepalive.
 
 ## Keepalive
 - In **every** state from `WAIT_CRYPT_INIT` onwards (not just `WAIT_USER_INFO`/`IN_GAME`), reply to
   every `0xD3` (or `0xFE 0x00D3`) with the
   pong `0xA8 + D pingId + D 0 + D 0x00080000` — a 13-byte body, 15 bytes on the wire. Missing pongs
-  = disconnect at ~60s.
+  can cause a disconnect. Send replies in plaintext before `CryptInit` and follow the flag afterward.
 
 ## Flow & config (PLANE.md → PROJECT SETUP / Entry point)
 - `index.ts` is a single linear program — one `npm run dev` runs config → self-tests → login → game →
   final report. **No `PHASE` env var, no per-stage report.**
-- `config.ts` loads `.env` via `dotenv`, `parseInt` numbers, throws a clear error on any missing value.
-  Do not overwrite the existing `.env` — only `.env.example` is generated.
+- `config.ts` loads settings via `dotenv` and validates them per the plan. `L2_GAME_IP` is optional.
+  Report the name of a missing or invalid setting without its value. Generate `.env.example`.
 - One `report(...)` per run, and `notes` is the failure channel: a non-empty `notes` makes the
   status `FAIL` even when everything worked. On success pass only `(statePath, artifacts)`.
-- **Game address:** the game host always comes from the picked `ServerList` record. So does the port —
-  the record carries `D port`; `L2_GAME_PORT` from `.env` is only the fallback when that value is
-  unusable (0 / absent). `LoginResult.gameHost`/`gamePort` is what the game stage connects to.
+- **Game address:** use `L2_GAME_IP` when set and nonempty, otherwise use the selected `ServerList`
+  record's host. Use the record's `D port`, with `L2_GAME_PORT` as the fallback when that value is
+  outside 1–65535. `LoginResult.gameHost`/`gamePort` is what the game stage connects to.
   Each record is exactly 21 bytes; `b[4] ip` is four octets in order (`readBytes(4)`, never a `D`,
   or the address comes out reversed); no record matching `L2_SERVER_ID` is a FAIL listing the ids
   that were found — never fall back to the first record.
 
 ## TypeScript / build (PLANE.md → PROJECT SETUP / MODULE CONTRACTS)
 - **Runner is native TS**: `npm run dev` = `node --experimental-strip-types src/index.ts`. No `ts-node`.
-- **Module format**: `package.json` `"type": "module"` **and** an explicit `.ts` extension on every
-  relative import. This is the only combination Node 24 runs: `"type": "commonjs"` + ESM `import` is
-  `SyntaxError: Cannot use import statement outside a module`, and `"type": "module"` + an
-  extensionless relative import is `ERR_MODULE_NOT_FOUND`. `tsconfig` uses `module`/
+- **Module format:** set `"type": "module"` and write an explicit `.ts` extension on every relative
+  source import. `tsconfig` uses `module`/
   `moduleResolution` `nodenext` with `allowImportingTsExtensions` +
   `rewriteRelativeImportExtensions`, so `tsc` rewrites those specifiers to `.js` in `dist/`.
 - Node only *strips* types — **no `enum`, no `namespace`, no constructor parameter-properties**
   (`constructor(private x: T)`); declare fields in the class body. `Opcodes.ts` is `OPCODES` as a
-  `const … as const` object. `tsconfig` sets `isolatedModules: true` to catch violations at typecheck.
+  `const … as const` object. Verify native execution with Node in addition to `tsc`.
 - **`verbatimModuleSyntax` is on, so every type import needs the `type` keyword.** `src/types.ts`
   exports only types: `import { Config } from "../types.ts"` is a hard `TS1484` failure, and
   `import type { Config } from "../types.ts"` is the only form that compiles. A module needing a
@@ -146,8 +140,8 @@ read that section when in doubt; **never invent values.** This skill owns the *c
   on the first `tsc` pass. Dependency versions in `package.json` are pinned exact (no `^`).
 
 ## Self-tests
-- The crypto self-tests live in `crypto/selfTests.ts`; `debug/DebugTools.ts` holds only
-  `check`/`selfTestCounts`/`logState`/`assertState`/`report` and imports nothing but `types.ts`.
+- The crypto suites live in `crypto/selfTests.ts`. `debug/DebugTools.ts` provides counters, state
+  logging, and reporting, and depends only on `types.ts`.
 - Run crypto self-tests **before any socket I/O**. A failing check — round-trip or KAT — stops the
   run and prints the report; never open sockets with broken crypto.
 - The "before any socket" rule applies to the **crypto** self-tests only. PLANE.md also mandates
