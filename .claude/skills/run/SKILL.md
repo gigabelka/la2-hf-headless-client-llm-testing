@@ -5,9 +5,9 @@ description: Run a standalone HighFive client against a live server, or follow P
 
 ## Benchmark acceptance
 
-Generate the temporary launcher from the [acceptance tool prompt](../../../PLANE.md#acceptance-tool-prompt).
-Complete local checks and independent review before the two live commands. Follow the [acceptance
-and retry rules](../../../PLANE.md#acceptance-checks) and [report criteria](../../../PLANE.md#agent-report).
+As orchestrator, prepare the launcher and local evidence for independent review. As `run-debugger`,
+use the assigned launcher with matching local evidence and review. Follow the [acceptance and
+retry rules](../../../PLANE.md#acceptance-checks) and [report criteria](../../../PLANE.md#agent-report).
 
 ## Standalone run
 

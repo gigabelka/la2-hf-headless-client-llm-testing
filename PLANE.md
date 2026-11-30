@@ -13,7 +13,7 @@ This benchmark measures whether an LLM can build a minimal Node.js and TypeScrip
 | **From Scratch, self-contained plan** (default) | Implementation from a single task and coordination of subagents | Give the agent this file, including the complete protocol and code listings. Use a fresh, empty directory for each run. |
 | **From Scratch Lite** | Implementation with one executor, automated checks, and an independent pre-network review | Request this mode explicitly. Use the same isolated inputs and acceptance checks as From Scratch. Follow [the Lite workflow](#from-scratch-lite-workflow) and report it as a separate series. |
 | **Short plan with a specification reference** | Repository navigation with a smaller initial prompt | Give a short prompt that points to a fixed revision of this file. Follow the full From Scratch role sequence and acceptance checks. Record results in a separate series. |
-| **Existing client review** | Finding defects and simplifying an existing implementation | Use this mode when the user requests it explicitly. Copy the specified implementation, record baseline results, simplify the code, and repeat the checks. Record this series separately. |
+| **Existing client review** | Finding defects and simplifying an existing implementation | Use this mode when the user requests it explicitly. Copy the specified implementation, record baseline results, simplify the code, and repeat the checks. When reconciling documentation against an accepted build, use its source and report to verify the behavior. Record review results separately from From Scratch runs. |
 
 Use the shared workspace isolation, Git rules, and acceptance checks for the three new-client modes. Follow the full role sequence for the self-contained and short-reference prompts. Follow the Lite workflow when requested. Use the appendix for protocol bytes, module interfaces, and listings. This file takes precedence over `README.md` and `.claude/`.
 
@@ -28,14 +28,16 @@ Use the shared workspace isolation, Git rules, and acceptance checks for the thr
 
 ### Prepare and verify the scaffold
 
-- Extract the supplied file listings by heading and compare each generated file to its listing before handoff. Normalize line endings only when comparing.
-- Use a writable npm cache under the run directory, for example `npm install --cache .npm-cache`. If installation returns `EACCES`, distinguish cache write permissions from registry access. Retry a registry request with the active platform's approved network access and bounded fetch retries. During acceptance, use `npm ci --offline --cache .npm-cache` when the install populated that cache.
+- Create one [listing tool](#listing-tool-prompt) per run. Share it across roles to extract and compare their assigned groups. Hand off counts and mismatches. Normalize line endings only when comparing.
+- Use a writable npm cache under the run directory, for example `npm install --cache .npm-cache`. If registry access is restricted, seed the run cache with available npm metadata and tarballs and retry offline. Use approved network access with bounded retries if the cache is incomplete. Record the cache policy and use `npm ci --offline --cache .npm-cache` once populated.
 
 ## Required subagents
 
 Use this sequence for the self-contained and short-reference From Scratch prompts. For Lite, use the next section.
 
-The orchestrator must launch subagents through the platform's subagent mechanism and wait for each handoff. If the named roles are unavailable, assign the same work to general-purpose subagents. Give each subagent this file, the relevant sections, the absolute run directory, the files they may touch, and the restrictions on Git, secrets, and other implementations. Avoid launch options that create a Git worktree or branch. The orchestrator alone launches and coordinates subagents. The active platform governs tool and network permissions. The tool lists in `.claude/agents/` and permissions in `.claude/settings.json` apply to Claude Code. If the platform cannot launch subagents, report the full run as `BLOCKED` and list the local checks you were able to complete.
+The orchestrator launches each required role through the platform's subagent mechanism and waits for its handoff. Use general-purpose subagents for unavailable named roles. Give each role the absolute plan path and revision, relevant section names, absolute run directory, allowed files, and Git and secret-handling restrictions. Read the assigned sections from the shared plan. Hand off the checker command, exit code, timing, concise evidence, and file paths for findings.
+
+Use launch options that preserve the Git index, branches, and working tree. The active platform governs tool and network permissions. The tool lists in `.claude/agents/` and permissions in `.claude/settings.json` apply to Claude Code. If the platform cannot launch subagents, report full acceptance as `BLOCKED` and list completed local checks.
 
 | Order | Owner | Assignment and handoff criteria |
 | --- | --- | --- |
@@ -43,12 +45,12 @@ The orchestrator must launch subagents through the platform's subagent mechanism
 | 2 | `crypto-porter` | Copy the six crypto modules, `crypto/selfTests.ts`, and `src/selftest.ts` from the appendix. Run `npm run selftest` to reach `12/12` without sockets, then pass `npm run typecheck`. Report the files and commands. |
 | 3 | `guardrails-reviewer` | Verify the code listings and the unchanged known-answer test (KAT) vectors. Review the standalone commands, exit codes, and output supplied by the orchestrator for the files under review. Return findings in read-only mode. |
 | 4 | `fsm-builder` | After the crypto checks pass, copy `net/Connection.ts` and implement `login/LoginClient.ts`, `game/GameClient.ts`, and the linear `index.ts`. Follow the module contracts, state machines, packet handling rules, and timeouts in the appendix. Run `npm run typecheck` and `npm run build`. |
-| 5 | `guardrails-reviewer` | Review the complete client and any simplifications before the client opens sockets. Check disconnect handling, timer cleanup, reporting, and secret handling. Wait for fixes and recheck the affected code. |
-| 6 | `run-debugger` | Run the acceptance checks below. Record commands, exit codes, timings, and an abbreviated report. On failure, return the last observed state and the diagnosed blocker or defect. Coordinate the fix and any required re-review of protocol code with the orchestrator before retrying. |
+| 5 | `guardrails-reviewer` | Review the complete client and matching local acceptance evidence before the client opens sockets. Check disconnect handling, timer cleanup, reporting, and secret handling. Wait for fixes and recheck the affected code. |
+| 6 | `run-debugger` | Use the assigned launcher for live acceptance after local evidence and independent review match the final client. Record commands, exit codes, timings, and a redacted report. On failure, coordinate the fix and required re-review with the orchestrator before retrying. |
 
 Run stages that edit files sequentially. The debugger and orchestrator must use the test account for only one live client at a time. The orchestrator verifies each subagent's result and records which role ran, what it found or delivered, and how the result was verified.
 
-The debugger performs full acceptance once for the final client and hands off the commands, exit codes, elapsed times, and redacted output. The orchestrator verifies that this evidence covers the final sources, configuration, lockfile, and emitted JavaScript. Reuse successful results for unchanged inputs. Repeat checks affected by a change or with missing, failed, or inconclusive evidence.
+After the FSM handoff and any simplifications, the orchestrator runs local acceptance and supplies the results for independent review. The debugger verifies that reviewed evidence matches the final sources, configuration, lockfile, Node version, and emitted JavaScript, then runs live acceptance once. Reuse successful results for unchanged inputs. Repeat checks affected by a change or with missing, failed, or inconclusive evidence.
 
 ## From Scratch Lite workflow
 
@@ -69,12 +71,13 @@ Use fresh isolated directories and run each mode multiple times with the same pl
 - Follow the layout in `PROJECT SETUP` and the exact dependency versions for `dotenv`, `typescript`, and `@types/node` in the appendix. Use one client entry point and a separate command for standalone crypto tests. Pass data between the login and game stages in memory through the shared contract. Print one final report.
 - Keep separate startup phases, frameworks, networking libraries, duplicate parsers, temporary scripts, and unnecessary state-machine wrappers out of the deliverable. Remove only helper files and unused code created during this run, after checking their callers. Add a module only if it improves readability in a specific way or removes actual duplication.
 - Preserve the verbatim listings, KAT vectors, required protocol branches, and diagnostic fields. For each substantive simplification, describe the change and the check that confirms it preserved behavior. Infrastructure changes and removal of existing packages require a separate task.
+- For changes to ping or GameGuard dispatch, verify the affected branches with synthetic inputs and a socket-free connection stub before live review. Cover both ping formats, pre-initialization plaintext, actual `GGAuth` with response `0`, silence, and unexpected-opcode redispatch as applicable.
 
 ## Acceptance checks
 
 Run commands from the run directory. In PowerShell, use `npm.cmd` if execution of `npm.ps1` is restricted. Use the TypeScript compiler installed with the project dependencies.
 
-Generate the per-run tool using the [acceptance tool prompt](#acceptance-tool-prompt). Run its local mode, then its live mode after the local checks and independent review pass. Use its single-command mode for targeted retries. Reuse the other live result only if it covers the same verified inputs and server settings. Save command evidence in the run report.
+The orchestrator prepares one launcher per run using the [acceptance tool prompt](#acceptance-tool-prompt) and runs its local mode before independent review. For the full role sequence, `run-debugger` then uses that launcher for live acceptance. In Lite, the main agent runs both modes. Use the single-command mode for targeted retries. Reuse the other live result only if it covers the same verified inputs and server settings. Save command evidence in the run report.
 
 | Check | Required evidence |
 | --- | --- |
@@ -92,7 +95,7 @@ If the platform prevents the launcher from confirming process-tree termination a
 
 Use one monotonic clock in the launcher. Timestamp the complete standalone `IN_GAME` line as soon as it arrives on stdout and timestamp process exit separately. The interval includes time spent exiting, so corroborate it during review by checking that the client keeps the socket open for the full 60-second window and rejects an early close. Verify the final report and exit code alongside the elapsed time. If the platform rejects piped stdout, redirect stdout and stderr to separate temporary files. Poll stdout incrementally and record the polling interval and any observed scheduling delay around the marker. If capture delay makes a result near 60 seconds inconclusive, improve capture and repeat only the affected mode. Record both measurements and keep the 60-second acceptance threshold.
 
-Record the last state and `notes` for every unsuccessful run. Use `TROUBLESHOOTING` to diagnose and fix the confirmed cause, then repeat the affected check. Repeat the pre-network review after a protocol change. Stop retrying invalid credentials, an unreachable server, or a network restriction unless a change could resolve the blocker. Record local checks and simulations as local evidence only. Remove temporary launcher files and instrumentation before delivery.
+Record the last state and `notes` for every unsuccessful run. Use `TROUBLESHOOTING` to diagnose and fix the confirmed cause. Remove temporary instrumentation before verifying the fix, rerun affected local checks, and repeat the pre-network review after a protocol change. Stop retrying invalid credentials, an unreachable server, or a network restriction unless a change could resolve the blocker. Record local checks and simulations as local evidence only. Remove temporary launcher files before delivery.
 
 ## Prompts for temporary tools
 
@@ -112,7 +115,7 @@ Use these prompts when the workflow needs a tool. Generate tools under `.benchma
 
 Provide the result path, environment and model versions, plan revision, final status (`PASS`, `FAIL`, or `BLOCKED`), total run time, and the subagent roles that ran. Include a table with each command, its elapsed time, exit code, and observed result. Break down wall time into dependency installation, subagent stages (including time spent waiting for handoffs), local checks, each required live run, and retries. Label timings that overlap to keep them from being counted twice. For both live runs, include the state path, check count, keepalive duration, capture method, ping count, and redacted `notes` where applicable. List fixes or simplifications and any conditions still unverified. Compare the initial and final `git status --short --branch` and `git rev-parse HEAD`. Confirm that `.env`, the Git index, and the user's files were preserved.
 
-Record failures and explain why any checks were repeated or reordered. When the user requests `FIX.md`, use it for the report and include any discrepancies between this plan and the role or skill instructions.
+Record failures and explain why any checks were repeated or reordered. Report input, cached input, and output token counts if the platform supplies them. When the user requests `FIX.md`, use it for the report and include any discrepancies between this plan and the role or skill instructions.
 
 - `PASS` means all required checks passed, including both live runs, a ping reply, and the roles required by the selected mode.
 - `FAIL` means an implementation defect or a deviation from the benchmark rules remains after fixes.
@@ -180,7 +183,7 @@ per file is fine. All code comments in English.
 ## HARD CONSTRAINTS (read carefully — most failures come from breaking these)
 
 1. **Node.js 24.15.0** is the benchmark target. See Run scope and inputs for newer Node.js 24 releases. Use **TypeScript** with strict mode enabled.
-2. **All integers are little-endian.**
+2. **Packet integer fields are little-endian.** Embedded formats such as RSA DER keep their own encoding.
 3. **Packet framing.** The wire frame is `[uint16LE size][body]`. The size field **includes itself**,
    so a 5-byte frame has size `0x0005`. The plaintext body is `[1-byte opcode][payload...]`.
    Decrypt an encrypted body before reading its opcode.
@@ -343,10 +346,12 @@ L2_PROTOCOL=267           # HighFive protocol (this prompt targets 267 only)
 
 `config.ts` exports `loadConfig(): Config` (type from `src/types.ts`), loads these via `dotenv`,
 and throws a clear error naming any missing or invalid setting without exposing its value.
-Validate numeric input as a complete decimal integer before converting it with `parseInt`.
-`L2_GAME_IP` is the **only** optional variable — absent or empty means "not set", and that is the
-normal case; every other variable missing is an error. Write
-`.env.example` as the template. For a benchmark run, inject the source repository settings at launch
+Accept only complete decimal digits before calling `parseInt(value, 10)`. Then verify the result
+is a safe integer in range. Ports are `1–65535`, server IDs are `0–255`, the character slot is a
+nonnegative signed 32-bit integer, and the protocol is `267`. Credentials use printable ASCII
+and the length limits above. Treat empty or whitespace-only required values as missing. Trim host
+values. `L2_GAME_IP` is optional and an empty value after trimming means unset. Use `.env.example`
+as the template. For a benchmark run, inject the source repository settings at launch
 as described in **Run scope and inputs**. The inline comments above belong to the example file only.
 
 ### Entry point (`index.ts`)
@@ -1509,21 +1514,18 @@ of a silent 60-second hang. These numbers are part of the spec — use them as w
 | Wait                                        | Budget | On expiry                                      |
 | ------------------------------------------- | ------ | ---------------------------------------------- |
 | TCP connect (each of the two connections)   | 10 s   | FAIL, `notes = connect timeout <host>:<port>`  |
-| any `WAIT_*` state expecting a server packet| 15 s   | FAIL, `notes = timeout in <state>`             |
+| `WAIT_*` states other than `WAIT_GG_AUTH`    | 15 s   | FAIL, `notes = timeout in <state>`             |
 | `WAIT_GG_AUTH` specifically                 | 3 s    | **not** a failure — see below                  |
 | reaching `IN_GAME`                         | 45 s   | FAIL, `notes = watchdog: <last state>`         |
 | keepalive after `IN_GAME`                   | 60 s   | success: close the socket, report PASS, exit 0 |
 
-- **`WAIT_GG_AUTH` is the special case.** A server that does not use GameGuard answers
-  `RequestGGAuth` with *nothing at all* — the stall is silence, not a surprise packet. Send
-  `RequestGGAuth`, then wait up to 3 s for `GGAuth 0x0B`. If those 3 s pass with no packet, **or** a
-  packet arrives whose opcode is not `0x0B`, set `ggSkipped = true` and `ggResponse = 0`, log the
-  transition and continue with `RequestAuthLogin`. **This rule overrides the unknown-packet
-  tolerance of `### PART A`** — a surprise packet here is a state exit, not something to drop. The
-  order is fixed: first leave the state (`ggResponse = 0`, log the transition, send
-  `RequestAuthLogin`), **then** re-dispatch any triggering packet in `WAIT_LOGIN_OK`, so a `LoginFail 0x01`
-  arriving here is handled as the failure it is instead of being discarded. (`LoginOk` cannot arrive
-  before `RequestAuthLogin` has been sent, so never make the exit from this state depend on it.)
+- **`WAIT_GG_AUTH` has its own exit rule.** After `RequestGGAuth`, wait up to 3 s for
+  `GGAuth 0x0B`. Route a real response, silence, and an unexpected opcode through one transition
+  that enters `WAIT_LOGIN_OK` and sends `RequestAuthLogin`. Pass the received response when present,
+  including `0`, and set `ggSkipped = false`. For silence or an unexpected opcode, set
+  `ggSkipped = true` and send response `0`. After sending, redispatch any unexpected packet once
+  in `WAIT_LOGIN_OK` using its already-decoded body. This overrides the unknown-packet rule in
+  `WAIT_GG_AUTH` and lets a triggering `LoginFail` reach the normal failure handler.
 - **The per-state 15 s budget is a no-progress timer, not a deadline.** Restart it on every frame
   the client successfully parses in that state — an unknown packet it drops and a ping it answers
   included. Only 15 s of total silence is a timeout. A loaded server can take well over 15 s to get
@@ -1682,7 +1684,7 @@ Offsets in the **body** (after `frame.subarray(2)`; this body is **not** encrypt
 | Off | Type   | Field                                                           |
 | --- | ------ | --------------------------------------------------------------- |
 | 0   | C      | opcode `0x2E`                                                   |
-| 1   | C      | status (protocol accepted; **this byte exists — do not skip it**) |
+| 1   | C      | status (zero rejects the protocol)                              |
 | 2   | b[8]   | `xorKey` → `gameCrypt.init(xorKey, …)`                          |
 | 10  | D      | `encryptionFlag` (non-zero ⇒ enable the cipher)                  |
 | 14  | …      | rest, ignore                                                    |
@@ -1691,8 +1693,8 @@ Complete frame for `status = 1`, `xorKey = 01..08` and flag `1` — a 14-byte bo
 frame: `1000 2e 01 0102030405060708 01000000`. Call
 `gameCrypt.init(xorKey, encryptionFlag !== 0)` and apply encryption per HARD CONSTRAINTS #7.
 
-Process this plaintext body before calling `init`. When encryption is enabled, the first encrypted
-body sent by the client is `AuthRequest`.
+Parse this plaintext body and fail if the status is zero before calling `init`. When encryption is
+enabled, the first encrypted body sent by the client is `AuthRequest`.
 
 **AuthRequest (→ `0x2B`)** — encrypted only when the CryptInit flag was non-zero (see HARD CONSTRAINTS
 #7): `C 0x2B` + `S username` + `D playOkId2` + `D playOkId1` + `D loginOkId1` + `D loginOkId2`.
@@ -1731,10 +1733,11 @@ most once per run**. Complete frames with encryption flag `0`: `RequestKeyMappin
 parse its fields for this task.
 
 **Keepalive — NetPingRequest (← `0xD3` or `0xFE 0x00D3`) / NetPing pong (→ `0xA8`):** in
-**every** state from `WAIT_CRYPT_INIT` onwards — not only `WAIT_USER_INFO` and `IN_GAME` — a ping
-is answered and never counted as an unknown packet. Whenever you receive opcode `0xD3`
-(`C 0xD3` + `D pingId`) or the server-extended form `0xFE 0x00D3`
-(`C 0xFE` + `H 0x00D3` + `D pingId`), reply with NetPing:
+**every** state from `WAIT_CRYPT_INIT` onwards, route the plain opcode (`C 0xD3` + `D pingId`) and the
+server-extended form (`C 0xFE` + `H 0x00D3` + `D pingId`) to one reply handler before unknown-packet
+accounting. Consume the extended sub-opcode before reading the ID. Use the shared send path to keep
+replies plaintext before `CryptInit` and honor the flag afterward. Increment `pingsAnswered` once
+per reply. The NetPing body is
 `C 0xA8` + `D pingId` + `D 0x00000000` + `D 0x00080000` — a **13-byte body, 15 bytes on the wire**
 once `send()` has prepended the length. Complete frame for `pingId = 1` with encryption flag `0`:
 `0f00 a8 01000000 00000000 00000800` (the trailing field is the `int32LE` value `0x00080000`, i.e.

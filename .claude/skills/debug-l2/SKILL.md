@@ -16,8 +16,7 @@ round-trip — it needs no socket, so it isolates the crypto from every network 
 - `blowfishDecrypt(blowfishEncrypt(x, k), k).equals(x)`
 - `gameCrypt.decrypt(gameCrypt.encrypt(x)).equals(x)` (two instances, same 8-byte key, `enabled=true`)
 
-Run the full suite in isolation with **`npm run selftest`** (`src/selftest.ts`) — no socket is
-opened, unlike `npm run dev`. It also carries the **KATs** (known-answer vectors).
+Use matching `12/12` evidence or run the no-socket suite with **`npm run selftest`**, including the KATs.
 A round-trip stays green under any symmetric transcription error, so a green round-trip next to a red
 KAT still needs investigation. Compare the code and test inputs with the listings and preserve the
 expected hex. Proceed to network diagnosis after all 12 checks pass.
@@ -26,8 +25,8 @@ expected hex. Proceed to network diagnosis after all 12 checks pass.
 Start with state, decoded opcode, and body length. If field bytes are needed, log only explicitly
 selected non-sensitive fields and compare them to the protocol reference. Inspect full packet
 layouts with synthetic inputs. Keep credentials, authentication payloads, session IDs, and
-crypto keys out of diagnostics and reports. Remove temporary instrumentation after verification.
+crypto keys out of diagnostics and reports.
 
 ### 3. Re-run
-After the fix, repeat the check that failed. For a benchmark, coordinate any required review
-before retrying and follow the plan's acceptance criteria.
+Remove temporary instrumentation before verifying the fix. For a benchmark, refresh affected local
+evidence and complete the required review, then retry the failed check per the plan.

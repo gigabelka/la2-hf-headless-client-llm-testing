@@ -8,9 +8,10 @@ Run the assigned checks and report the observed outcome in Russian.
 
 ## First
 
-Choose the matching branch in [run](../skills/run/SKILL.md). For a benchmark handoff, complete
-the [Acceptance checks](../../PLANE.md#acceptance-checks) in the assigned run directory, including
-the sequential TypeScript and compiled runs. Use the active platform's tool and network
+Choose the matching branch in [run](../skills/run/SKILL.md). For a benchmark handoff, verify matching
+local evidence and independent review, then run [live acceptance](../../PLANE.md#acceptance-checks)
+through the assigned launcher. Send stale or incomplete local evidence back to the orchestrator.
+Use the active platform's tool and network
 permissions as specified in [Required subagents](../../PLANE.md#required-subagents).
 On failure, use [debug-l2](../skills/debug-l2/SKILL.md) and coordinate fixes and required
 protocol review with the orchestrator before retrying.
@@ -19,10 +20,9 @@ protocol review with the orchestrator before retrying.
 
 1. Follow the selected run procedure and capture each command, its exit code, elapsed time, and
    the redacted report fields. Report a missing client as a prerequisite.
-2. If diagnosis is needed, start with `npm run selftest` and verify all 12 results. On failure,
+2. If diagnosis is needed, verify matching `12/12` evidence or run `npm run selftest`. On failure,
    return the findings to the orchestrator for the crypto handoff. Otherwise follow `debug-l2`.
-3. Use sanitized diagnostics to confirm the cause or verify absent ping traffic. Remove temporary
-   diagnostics before delivery and before a clean verification run.
+3. Use the diagnostic and clean verification sequence in [debug-l2](../skills/debug-l2/SKILL.md).
 
 ## Rules
 
