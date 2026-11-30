@@ -12,10 +12,10 @@ For the [full role sequence](../../PLANE.md#required-subagents) live acceptance 
 the local evidence and independent review match the final client, then run both live checks through
 the assigned launcher. Send stale or incomplete evidence back to the orchestrator.
 
-For an assigned failure, including in Lite, use [debug-l2](../skills/debug-l2/SKILL.md) on the failed
-check. Coordinate fixes, refreshed evidence, and required review with the orchestrator. For a
-targeted benchmark retry, use the launcher's single-command mode and follow the
-[acceptance retry rules](../../PLANE.md#acceptance-checks). Use the [standalone procedure](../skills/run/SKILL.md#standalone-run)
+For an assigned failure, including in Lite, use [debug-l2](../skills/debug-l2/SKILL.md) and hand off
+the diagnosis, any fix, and its verification evidence. For a benchmark retry, run the checks assigned
+by the orchestrator under [Retrying live checks](../../PLANE.md#retrying-live-checks).
+Use the [standalone procedure](../skills/run/SKILL.md#standalone-run)
 for a standalone reproduction and follow the active platform's tool and network permissions.
 
 ## Process

@@ -44,13 +44,13 @@ Use launch options that preserve the Git index, branches, and working tree. The 
 | 1 | Orchestrator | Create the package manifest, `tsconfig.json`, `.env.example`, `src/config.ts`, and the exact listings for `types.ts`, `game/Opcodes.ts`, `net/PacketReader.ts`, `net/PacketWriter.ts`, and `debug/DebugTools.ts`. Run `npm install` and `npm run typecheck`. Verify that dependencies install in the run directory. |
 | 2 | `crypto-porter` | Copy the six crypto modules, `crypto/selfTests.ts`, and `src/selftest.ts` from the appendix. Run `npm run selftest` to reach `12/12` without sockets, then pass `npm run typecheck`. Report the files and commands. |
 | 3 | `guardrails-reviewer` | Verify the scaffold and crypto listings and the unchanged known-answer test (KAT) vectors. Review the standalone commands, exit codes, and output supplied by the orchestrator for the files under review. Return findings in read-only mode. |
-| 4 | `fsm-builder` | After the crypto checks and independent crypto review pass, copy `net/Connection.ts` and implement `login/LoginClient.ts`, `game/GameClient.ts`, and the linear `index.ts`. Follow the module contracts, state machines, packet handling rules, and timeouts in the appendix. Run `npm run typecheck` and `npm run build`. |
+| 4 | `fsm-builder` | After the crypto checks and independent crypto review pass, copy `net/Connection.ts` and implement `login/LoginClient.ts`, `game/GameClient.ts`, and the linear `index.ts`. Follow the module contracts, state machines, packet handling rules, and timeouts in the appendix. Hand off the implementation and passing results for `npm run typecheck` and `npm run build`. |
 | 5 | `guardrails-reviewer` | Review the complete client and matching local acceptance evidence before the client opens sockets. Check disconnect handling, timer cleanup, reporting, and secret handling. Wait for fixes and recheck the affected code. |
 | 6 | `run-debugger` | Use the assigned launcher for live acceptance after local evidence and independent review match the final client. Record commands, exit codes, timings, and a redacted report. On failure, coordinate the fix and required re-review with the orchestrator before retrying. |
 
 Run stages that edit files sequentially. The debugger and orchestrator must use the test account for only one live client at a time. The orchestrator verifies each subagent's result and records which role ran, what it found or delivered, and how the result was verified.
 
-After the FSM handoff and any simplifications, the orchestrator runs local acceptance and the applicable [socket-free dispatch checks](#keep-the-implementation-small), then supplies the results for independent review. The debugger verifies that reviewed evidence matches the final sources, configuration, lockfile, Node version, and emitted JavaScript, then runs live acceptance once. Reuse successful results for unchanged inputs. Repeat checks affected by a change or with missing, failed, or inconclusive evidence.
+After the FSM handoff and any simplifications, the orchestrator runs local acceptance and the applicable [socket-free dispatch checks](#keep-the-implementation-small), then supplies the results for independent review. The reviewer checks that the results cover the current code. The debugger verifies that the review and local results match the final client, then runs live acceptance. For follow-up runs, see [Retrying live checks](#retrying-live-checks).
 
 ## From Scratch Lite workflow
 
@@ -60,13 +60,13 @@ The main agent owns implementation, checks, and acceptance. Use the same appendi
 2. Extract the crypto listings, then run `npm run selftest` and `npm run typecheck`. Continue when both exit 0 and the standalone tests report `12/12`. The listing tool verifies the unchanged KAT vectors as part of the source comparison.
 3. Extract the network listing and implement both FSMs and `src/index.ts` from the appendix. Check all listings and run the local checks with the [acceptance tool](#acceptance-tool-prompt). Include the applicable [socket-free dispatch checks](#keep-the-implementation-small) and continue when all required checks pass.
 4. Delegate one independent read-only review to `guardrails-reviewer` or to a general-purpose subagent with the same assignment. Supply the run directory, relevant specification sections, and local evidence. Resolve findings and recheck the affected code before network use. Report full acceptance as `BLOCKED` if independent review is unavailable.
-5. Run both live checks with the acceptance tool. Use `debug-l2` on a failure and involve `run-debugger` only when separate diagnosis is useful. Repeat the affected checks after a confirmed fix.
+5. Run both live checks with the acceptance tool. Use [Retrying live checks](#retrying-live-checks) on a failure and involve `run-debugger` only when separate diagnosis is useful.
 
 ## Existing client review workflow
 
-1. Copy the specified client into an isolated review directory. Record the applicable [local checks](#acceptance-checks) on the baseline before changing its code.
-2. When live checks are in scope, obtain an independent pre-network review of the baseline and its local evidence before the first live run. Record any finding that prevents a live baseline.
-3. Fix defects or simplify the client, then repeat the affected local checks, including applicable [socket-free dispatch checks](#keep-the-implementation-small). Before any new live run, confirm that the pre-network review covers the current files and local evidence. Use the same live commands, settings, and criteria as for the baseline.
+1. Record whether the requested scope includes live checks. Copy the specified client into an isolated review directory and record the applicable [local checks](#acceptance-checks) on the baseline before changing its code.
+2. When live checks are in scope, the main agent obtains an independent pre-network review of the baseline and its local evidence, then runs both baseline live checks. Record any finding that prevents a live baseline.
+3. Fix defects or simplify the client, then repeat the affected local checks, including applicable [socket-free dispatch checks](#keep-the-implementation-small). When live checks are in scope, use the same commands, settings, and criteria as for the baseline, with [Retrying live checks](#retrying-live-checks) governing review and reuse of results.
 
 Review the existing implementation against the protocol and applicable checks. Require verbatim matches for files governed by an explicit listing requirement in the review scope. Preserve the known-answer test vectors when editing tests.
 
@@ -87,7 +87,7 @@ Use fresh isolated directories and run each mode multiple times with the same pl
 
 Run commands from the run directory. In PowerShell, use `npm.cmd` if execution of `npm.ps1` is restricted. Use the TypeScript compiler installed with the project dependencies.
 
-The orchestrator prepares one launcher per run using the [acceptance tool prompt](#acceptance-tool-prompt) and runs its local mode before independent review. For the full role sequence, `run-debugger` then uses that launcher for live acceptance. In Lite, the main agent runs both modes. Use the single-command mode for targeted retries. Reuse the other live result only if it covers the same verified inputs and server settings. Save command evidence in the run report.
+The orchestrator prepares one launcher per run using the [acceptance tool prompt](#acceptance-tool-prompt). For the full role sequence and Lite, the orchestrator runs its local mode before independent review. The full role sequence assigns live execution to `run-debugger`. In Lite, the main agent acts as orchestrator and runs live acceptance. For an existing client, apply the [review scope](#existing-client-review-workflow). Save command evidence in the run report.
 
 | Check | Required evidence |
 | --- | --- |
@@ -103,9 +103,15 @@ Complete the local acceptance checks before live execution. Use one launcher to 
 
 If the platform prevents the launcher from confirming process-tree termination after a timeout, report that blocker. Verify the previous client has exited before retrying or starting the other mode on the same account.
 
-Use one monotonic clock in the launcher. Timestamp the complete standalone `IN_GAME` line as soon as it arrives on stdout and timestamp process exit separately. The interval includes time spent exiting, so corroborate it during review by checking that the client keeps the socket open for the full 60-second window and rejects an early close. Verify the final report and exit code alongside the elapsed time. If the platform rejects piped stdout, redirect stdout and stderr to separate temporary files. Poll stdout incrementally and record the polling interval and any observed scheduling delay around the marker. If capture delay makes a result near 60 seconds inconclusive, improve capture and repeat only the affected mode. Record both measurements and keep the 60-second acceptance threshold.
+Use one monotonic clock in the launcher. Timestamp the complete standalone `IN_GAME` line as soon as it arrives on stdout and timestamp process exit separately. The interval includes time spent exiting, so corroborate it during review by checking that the client keeps the socket open for the full 60-second window and rejects an early close. Verify the final report and exit code alongside the elapsed time. If the platform rejects piped stdout, redirect stdout and stderr to separate temporary files. Poll stdout incrementally and record the polling interval and any observed scheduling delay around the marker. If capture delay makes a result near 60 seconds inconclusive, improve capture and apply the retry rules below. Record both measurements and keep the 60-second acceptance threshold.
 
-Record the last state and `notes` for every unsuccessful run. Use `TROUBLESHOOTING` to diagnose and fix the confirmed cause. Remove temporary instrumentation before verifying the fix, rerun affected local checks, and repeat the pre-network review after a protocol change. Stop retrying invalid credentials, an unreachable server, or a network restriction unless a change could resolve the blocker. Record local checks and simulations as local evidence only. Remove temporary launcher files before delivery.
+Record local checks and simulations as local evidence only. Remove temporary launcher files before delivery.
+
+### Retrying live checks
+
+1. Record the last state and `notes` for each unsuccessful run. Use [debug-l2](.claude/skills/debug-l2/SKILL.md) to diagnose the failure. Stop retrying invalid credentials, an unreachable server, or a network restriction unless a change could resolve the blocker.
+2. Remove temporary instrumentation before verifying a fix. The orchestrator refreshes the affected local checks, including applicable socket-free dispatch checks, and obtains follow-up independent review if the current client or local evidence has changed since review.
+3. The orchestrator decides which live checks to repeat. For each command, reuse a successful result only if its verified inputs (sources, manifests, configuration, lockfile, Node version, and emitted JavaScript) and server settings still match. Repeat every required check with changed inputs or missing, failed, or inconclusive evidence. Repeat both when a common input changes. Use the launcher's single-command mode if only one result needs replacing, such as an inconclusive capture with the other result still valid. Record the reuse decision and give the live executor the exact command or commands to run.
 
 ## Prompts for temporary tools
 
@@ -123,13 +129,13 @@ Use these prompts when the workflow needs a tool. Generate tools under `.benchma
 
 ## Agent report
 
-Provide the result path, environment and model versions, plan revision, final status (`PASS`, `FAIL`, or `BLOCKED`), total run time, and the subagent roles that ran. Include a table with each command, its elapsed time, exit code, and observed result. Break down wall time into dependency installation, subagent stages (including time spent waiting for handoffs), local checks, each required live run, and retries. Label timings that overlap to keep them from being counted twice. For both live runs, include the state path, check count, keepalive duration, capture method, ping count, and redacted `notes` where applicable. List fixes or simplifications and any conditions still unverified. Compare the initial and final `git status --short --branch` and `git rev-parse HEAD`. Confirm that `.env`, the Git index, and the user's files were preserved.
+Provide the result path, environment and model versions, plan revision, final status (`PASS`, `FAIL`, or `BLOCKED`), total run time, and the subagent roles that ran. For Existing client review, state whether live checks were in scope. Include a table with each command, its elapsed time, exit code, and observed result. Break down wall time into dependency installation, subagent stages (including time spent waiting for handoffs), local checks, each required live run, and retries. Label timings that overlap to keep them from being counted twice. For each live run, include the state path, check count, keepalive duration, capture method, ping count, and redacted `notes` where applicable. List fixes or simplifications and any conditions still unverified. Compare the initial and final `git status --short --branch` and `git rev-parse HEAD`. Confirm that `.env`, the Git index, and the user's files were preserved.
 
 Record failures and explain why any checks were repeated or reordered. Report input, cached input, and output token counts if the platform supplies them. When the user requests `FIX.md`, use it for the report and include any discrepancies between this plan and the role or skill instructions.
 
-- `PASS` means all required checks passed, including both live runs, a ping reply, and the roles required by the selected mode.
-- `FAIL` means an implementation defect or a deviation from the benchmark rules remains after fixes.
-- `BLOCKED` means an external prerequisite prevents full acceptance. Examples include an unavailable authorized server, missing required settings, unavailable subagent tooling, or no server pings during either completed live run. Report the stages already verified and name the specific prerequisite.
+- `PASS` means all checks and handoffs required by the selected mode and scope passed. Both live runs and at least one observed ping reply across them are required in all three new-client modes and in Existing client review when live checks are in scope. For an offline-only Existing client review, `PASS` requires completion of the review and all applicable local checks.
+- `FAIL` means an in-scope implementation defect or a deviation from the applicable workflow remains after fixes.
+- `BLOCKED` means an external prerequisite prevents completion of a required check or handoff. Examples for required live checks include an unavailable authorized server, missing required settings, or evidence that the server sent no pings in either completed live run. For a required independent review, unavailable subagent tooling is a blocker. Report the stages already verified and name the specific prerequisite.
 
 ## Appendix — Complete Technical Specification, PROMPT VERSION 3
 
