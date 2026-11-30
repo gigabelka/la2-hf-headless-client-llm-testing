@@ -14,7 +14,8 @@ Use [Troubleshooting](../../../PLANE.md#troubleshooting-common-failure-modes) to
 A **tight** loop goes red on _this_ bug and runs in milliseconds. The tightest one here is the crypto
 round-trip — it needs no socket, so it isolates the crypto from every network cause before you touch either:
 - `blowfishDecrypt(blowfishEncrypt(x, k), k).equals(x)`
-- `gameCrypt.decrypt(gameCrypt.encrypt(x)).equals(x)` (two instances, same 8-byte key, `enabled=true`)
+- `receiver.decrypt(sender.encrypt(x)).equals(x)` after initializing two `GameCrypt` instances,
+  `sender` and `receiver`, with the same 8-byte key and `enable = true`.
 
 Use matching `12/12` evidence or run the no-socket suite with **`npm run selftest`**, including the KATs.
 A round-trip stays green under any symmetric transcription error, so a green round-trip next to a red

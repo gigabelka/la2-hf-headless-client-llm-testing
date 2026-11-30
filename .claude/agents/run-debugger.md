@@ -8,13 +8,15 @@ Run the assigned checks and report the observed outcome in Russian.
 
 ## First
 
-Choose the matching branch in [run](../skills/run/SKILL.md). For a benchmark handoff, verify matching
-local evidence and independent review, then run [live acceptance](../../PLANE.md#acceptance-checks)
-through the assigned launcher. Send stale or incomplete local evidence back to the orchestrator.
-Use the active platform's tool and network
-permissions as specified in [Required subagents](../../PLANE.md#required-subagents).
-On failure, use [debug-l2](../skills/debug-l2/SKILL.md) and coordinate fixes and required
-protocol review with the orchestrator before retrying.
+For the [full role sequence](../../PLANE.md#required-subagents) live acceptance handoff, verify that
+the local evidence and independent review match the final client, then run both live checks through
+the assigned launcher. Send stale or incomplete evidence back to the orchestrator.
+
+For an assigned failure, including in Lite, use [debug-l2](../skills/debug-l2/SKILL.md) on the failed
+check. Coordinate fixes, refreshed evidence, and required review with the orchestrator. For a
+targeted benchmark retry, use the launcher's single-command mode and follow the
+[acceptance retry rules](../../PLANE.md#acceptance-checks). Use the [standalone procedure](../skills/run/SKILL.md#standalone-run)
+for a standalone reproduction and follow the active platform's tool and network permissions.
 
 ## Process
 

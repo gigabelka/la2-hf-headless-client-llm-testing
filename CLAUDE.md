@@ -6,7 +6,7 @@ Respond in Russian. This repository benchmarks LLMs building a headless Lineage 
 
 ## Benchmark runs
 
-- Before starting a benchmark, choose the requested [mode](PLANE.md#benchmark-modes). Use the shared [run scope](PLANE.md#run-scope-and-inputs) and follow the [full role sequence](PLANE.md#required-subagents) or the [Lite workflow](PLANE.md#from-scratch-lite-workflow). Preserve the source working tree, Git index, refs, and history.
+- Choose the requested [mode](PLANE.md#benchmark-modes). For new-client benchmarks, use the shared [run scope](PLANE.md#run-scope-and-inputs) and follow the [full role sequence](PLANE.md#required-subagents) or the [Lite workflow](PLANE.md#from-scratch-lite-workflow). For an existing client, follow the [review workflow](PLANE.md#existing-client-review-workflow). Preserve the source working tree, Git index, refs, and history.
 - Treat the source `.env` as read-only. Read it only at live launch and pass its settings through the child process environment. Keep credentials, session IDs, and crypto keys out of command arguments, logs, reports, and subagent assignments. Use `.env.example` as the run directory's configuration template.
 - For benchmark acceptance, follow [Acceptance checks](PLANE.md#acceptance-checks) from the run directory. Confirm `npm run selftest` exits with `12/12` before opening sockets. Run the TypeScript and compiled live checks sequentially, with a 120-second limit per run. Apply the [report criteria](PLANE.md#agent-report) to the observed results.
 

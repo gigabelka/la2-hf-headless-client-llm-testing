@@ -27,7 +27,8 @@ Use the [local build workflow](../build-l2/SKILL.md#local-scaffold-or-build) for
    to load the root `.env` at launch. Keep the file read-only and pass its values only via the
    child environment. Launch `npm run dev` with a 120-second external timeout. In
    PowerShell, use `npm.cmd` if execution of `npm.ps1` is restricted.
-4. Check the exit code and the single `=== REPORT ===` block. Record the state path, test count,
-   keepalive duration, `pingsAnswered` when present, and redacted `notes`. A successful run reaches
-   `IN_GAME`, stays connected for at least 60 seconds, reports `PASS` with `14/14`, and exits 0.
-   On failure, give `debug-l2` the last state and the observed symptom.
+4. Check the exit code and the single `=== REPORT ===` block against the [report format](../../../PLANE.md#srcselftestts--copy-verbatim).
+   Record the state path, test count, keepalive duration, and redacted `notes`. A successful run
+   reaches `IN_GAME`, stays connected for at least 60 seconds, reports `PASS` with `14/14` and a
+   `pingsAnswered` count (which can be `0`), and exits 0. On failure, record the ping count if
+   reported and give `debug-l2` the last state and the observed symptom.
