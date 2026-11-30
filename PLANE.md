@@ -12,10 +12,10 @@ This benchmark measures whether an LLM can build a minimal Node.js and TypeScrip
 | --- | --- | --- |
 | **From Scratch, self-contained plan** (default) | Implementation from a single task and coordination of subagents | Give the agent this file, including the complete protocol and code listings. Use a fresh, empty directory for each run. |
 | **From Scratch Lite** | Implementation with one executor, automated checks, and an independent pre-network review | Request this mode explicitly. Use the same isolated inputs and acceptance checks as From Scratch. Follow [the Lite workflow](#from-scratch-lite-workflow) and report it as a separate series. |
-| **Short plan with a specification reference** | Repository navigation with a smaller initial prompt | For a separate benchmark series, use the orchestration instructions in this file and take the exact requirements from a fixed version of `PLANE.md`. Compare results within that series. |
+| **Short plan with a specification reference** | Repository navigation with a smaller initial prompt | Give a short prompt that points to a fixed revision of this file. Follow the full From Scratch role sequence and acceptance checks. Record results in a separate series. |
 | **Existing client review** | Finding defects and simplifying an existing implementation | Use this mode when the user requests it explicitly. Copy the specified implementation, record baseline results, simplify the code, and repeat the checks. Record this series separately. |
 
-The instructions below apply to both From Scratch modes. Use the selected mode's role sequence and the shared workspace isolation, Git rules, and acceptance checks. Use the appendix for exact protocol bytes, module interfaces, and supplied code listings. This file takes precedence over `README.md` and `.claude/`.
+Use the shared workspace isolation, Git rules, and acceptance checks for the three new-client modes. Follow the full role sequence for the self-contained and short-reference prompts. Follow the Lite workflow when requested. Use the appendix for protocol bytes, module interfaces, and listings. This file takes precedence over `README.md` and `.claude/`.
 
 ## Run scope and inputs
 
@@ -33,7 +33,7 @@ The instructions below apply to both From Scratch modes. Use the selected mode's
 
 ## Required subagents
 
-This sequence applies to **From Scratch, self-contained plan**. For Lite, use the next section.
+Use this sequence for the self-contained and short-reference From Scratch prompts. For Lite, use the next section.
 
 The orchestrator must launch subagents through the platform's subagent mechanism and wait for each handoff. If the named roles are unavailable, assign the same work to general-purpose subagents. Give each subagent this file, the relevant sections, the absolute run directory, the files they may touch, and the restrictions on Git, secrets, and other implementations. Avoid launch options that create a Git worktree or branch. The orchestrator alone launches and coordinates subagents. The active platform governs tool and network permissions. The tool lists in `.claude/agents/` and permissions in `.claude/settings.json` apply to Claude Code. If the platform cannot launch subagents, report the full run as `BLOCKED` and list the local checks you were able to complete.
 
@@ -90,7 +90,7 @@ Complete the local acceptance checks before live execution. Use one launcher to 
 
 If the platform prevents the launcher from confirming process-tree termination after a timeout, report that blocker. Verify the previous client has exited before retrying or starting the other mode on the same account.
 
-Use one monotonic clock in the launcher. Timestamp the complete standalone `IN_GAME` line as soon as it arrives on stdout and timestamp process exit separately. Verify the final report and exit code alongside the elapsed time. If the platform rejects piped stdout, redirect stdout and stderr to separate temporary files. Poll stdout incrementally and record the polling interval and any observed scheduling delay around the marker. If capture delay makes a result near 60 seconds inconclusive, improve capture and repeat only the affected mode. Record both measurements and keep the 60-second acceptance threshold.
+Use one monotonic clock in the launcher. Timestamp the complete standalone `IN_GAME` line as soon as it arrives on stdout and timestamp process exit separately. The interval includes time spent exiting, so corroborate it during review by checking that the client keeps the socket open for the full 60-second window and rejects an early close. Verify the final report and exit code alongside the elapsed time. If the platform rejects piped stdout, redirect stdout and stderr to separate temporary files. Poll stdout incrementally and record the polling interval and any observed scheduling delay around the marker. If capture delay makes a result near 60 seconds inconclusive, improve capture and repeat only the affected mode. Record both measurements and keep the 60-second acceptance threshold.
 
 Record the last state and `notes` for every unsuccessful run. Use `TROUBLESHOOTING` to diagnose and fix the confirmed cause, then repeat the affected check. Repeat the pre-network review after a protocol change. Stop retrying invalid credentials, an unreachable server, or a network restriction unless a change could resolve the blocker. Record local checks and simulations as local evidence only. Remove temporary launcher files and instrumentation before delivery.
 
@@ -369,6 +369,9 @@ program: running `npm run dev` executes the whole flow in one pass.
 `IN_GAME`. If any step fails, including a disconnect before the end of keepalive, stop and print the report with `status: FAIL` exactly
 once, and exit non-zero. On success call `report(statePath, artifacts)` **without** a `notes`
 argument — a non-empty `notes` turns the status into `FAIL`.
+
+Set `process.exitCode` after reporting and let Node exit after stage cleanup so redirected stdout
+can flush the full report.
 
 ---
 
@@ -1202,7 +1205,7 @@ export class GameCrypt {
 
 ### `src/debug/DebugTools.ts` (self-debug toolkit) — COPY VERBATIM
 
-Copy this module as-is; only its imports may need path tweaks to match your `src/` layout.
+Copy this module as-is into the specified layout.
 It depends on **nothing but `src/types.ts`**, so create it together with the scaffold, before the
 crypto modules exist. The `modulus is 128 bytes` and `charCount >= 1` checks are `check(...)` calls
 made from the FSM code during the socket phase — they feed the same counters and that is expected.
@@ -1805,9 +1808,8 @@ the byte sequence `00 00 08 00`). Keep the process alive for the 60 s of
 - **The game stream is noise from the very first packet after `CryptInit`.** Check that the key
   starts after the status byte and that the cipher is initialized only after parsing the plaintext
   `CryptInit`.
-- **Connection closes before `UserInfo`.** If the server closes the socket while the
-  client is still in `WAIT_USER_INFO`, treat it as a failure: settle the promise (reject it
-  or resolve with an error — never leave it pending) and print the report with `status: FAIL`.
+- **Connection closes before the active stage succeeds.** Reject the stage promise and let
+  `index.ts` report `FAIL`. This includes a game disconnect before keepalive completes.
 
 ---
 
