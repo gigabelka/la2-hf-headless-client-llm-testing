@@ -61,9 +61,9 @@ After the FSM handoff and any simplifications, the orchestrator runs local accep
 
 ## From Scratch Lite workflow
 
-The main agent owns implementation, checks, and acceptance. Use the same appendix and fresh lockfile as in From Scratch. Copy the versioned `benchmark-tools/` into `.benchmark-tools/` in the isolated run. Use `node .benchmark-tools/listings.cjs extract <absolute-plan-path> <absolute-run-path>` in the empty run directory, then use `compare` with the same paths to verify all 17 listings. Use the supplied launcher and dispatch fixtures for local acceptance. Verify tools against the acceptance criteria and record the tools revision. If a tool is incomplete or fails, repair it within the run and report the result. Record runs with these fixed tools as a separate series from runs that generate temporary tools.
+The main agent owns implementation, checks, and acceptance. Use the same appendix and fresh lockfile as in From Scratch. Generate and verify the tools in the isolated run using the [prompts for temporary tools](#prompts-for-temporary-tools).
 
-1. Extract the listings, create `src/config.ts` from the project setup, install dependencies using the run cache and run typecheck. Continue when installation creates the lockfile and typecheck exits 0.
+1. Extract and compare all 17 listings with the listing tool. Create `src/config.ts` from the project setup, install dependencies using the run cache and run typecheck. Continue when installation creates the lockfile and typecheck exits 0.
 2. Run `npm run selftest` and `npm run typecheck`. Continue when both exit 0 and the standalone tests report `12/12`. The listing tool verifies the unchanged KAT vectors as part of the source comparison.
 3. Implement both FSMs and `src/index.ts` from the appendix. Check all listings and run local acceptance and applicable [socket-free dispatch checks](#keep-the-implementation-small). Continue when all required checks pass.
 4. Delegate one independent read-only review to `guardrails-reviewer` or to a general-purpose subagent with the same assignment. Supply the run directory, relevant specification sections, and local evidence. Resolve findings and recheck the affected code before network use. Report full acceptance as `BLOCKED` if independent review is unavailable.
@@ -122,7 +122,7 @@ Record local checks and simulations as local evidence only. Remove temporary lau
 
 ## Prompts for temporary tools
 
-Use these prompts when the workflow needs a tool. Generate tools under `.benchmark-tools/` in the isolated run and use the run directory as the working directory. Keep tool implementations and test fixtures inside that run. Use only inputs allowed by the selected mode. Record verification results and remove the generated tools and their temporary evidence files before delivery.
+Use these prompts when the workflow needs a tool. Keep generated tools and test fixtures inside the isolated run and use the run directory as the working directory. Use only inputs allowed by the selected mode. Record verification results and remove the generated tools and their temporary evidence files before delivery.
 
 ### Listing tool prompt
 
@@ -144,7 +144,7 @@ Use these prompts when the workflow needs a tool. Generate tools under `.benchma
 
 Save the report as `RUN_REPORT.md` in the run directory. Provide the result path, environment and model versions, plan revision, final status (`PASS`, `FAIL`, or `BLOCKED`), total run time, and the subagent roles that ran. For Existing client review, state whether live checks were in scope. Include a table with each command, its elapsed time, exit code, and observed result. Break down wall time into dependency installation, subagent stages (including time spent waiting for handoffs), local checks, each required live run, and retries. Label timings that overlap to keep them from being counted twice. For each live run, include the state path, check count, keepalive duration, capture method, ping count, and redacted `notes` where applicable. List fixes or simplifications and any conditions still unverified. Compare the initial and final `git status --short --branch` and `git rev-parse HEAD`. Confirm that `.env`, the Git index, and the user's files were preserved.
 
-Record client failures and temporary tool failures with the check that verified each fix. Preserve this evidence before removing `.benchmark-tools/`. Explain why checks were repeated or reordered. Record start and end times for each stage, agent handoff, tool preparation, and review on a common timeline, identifying overlapping work. Record input, cached input, and output token counts by agent and stage when available, otherwise label the unavailable measurements. When the user requests `FIX.md`, use it for the report and include any discrepancies between this plan and the role or skill instructions.
+Record client failures and temporary tool failures with the check that verified each fix. Preserve this evidence before removing the temporary tools. Explain why checks were repeated or reordered. Record start and end times for each stage, agent handoff, tool preparation, and review on a common timeline, identifying overlapping work. Record input, cached input, and output token counts by agent and stage when available, otherwise label the unavailable measurements. When the user requests `FIX.md`, use it for the report and include any discrepancies between this plan and the role or skill instructions.
 
 - `PASS` means all checks and handoffs required by the selected mode and scope passed. Both live runs and at least one observed ping reply across them are required in all three new-client modes and in Existing client review when live checks are in scope. For an offline-only Existing client review, `PASS` requires completion of the review and all applicable local checks.
 - `FAIL` means an in-scope implementation defect or a deviation from the applicable workflow remains after fixes.

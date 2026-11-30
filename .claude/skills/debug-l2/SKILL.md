@@ -11,7 +11,6 @@ Use [Troubleshooting](../../../PLANE.md#troubleshooting-common-failure-modes) to
 Route installation errors to [dependency installation](../../../PLANE.md#dependency-installation).
 For launcher failures involving process detection, timeout cleanup, or report parsing, reproduce the
 failure with the corresponding [launcher verification](../../../PLANE.md#launcher-verification) check.
-In Lite, use the versioned fixtures copied into `.benchmark-tools/` to reproduce Init and dispatch failures.
 For a client protocol failure, use the sequence below.
 
 ## Process
