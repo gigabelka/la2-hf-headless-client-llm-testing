@@ -13,7 +13,7 @@ This benchmark measures whether an LLM can build a minimal Node.js and TypeScrip
 | **From Scratch, self-contained plan** (default) | Implementation from a single task and coordination of subagents | Give the agent this file, including the complete protocol and code listings. Use a fresh, empty directory for each run. |
 | **From Scratch Lite** | Implementation with one executor, automated checks, and an independent pre-network review | Request this mode explicitly. Use the same isolated inputs and acceptance checks as From Scratch. Follow [the Lite workflow](#from-scratch-lite-workflow) and report it as a separate series. |
 | **Short plan with a specification reference** | Repository navigation with a smaller initial prompt | Give a short prompt that points to a fixed revision of this file. Follow the full From Scratch role sequence and acceptance checks. Record results in a separate series. |
-| **Existing client review** | Finding defects and simplifying an existing implementation | Use this mode when the user requests it explicitly. Copy the specified implementation, record baseline results, simplify the code, and repeat the checks. When reconciling documentation against an accepted build, use its source and report to verify the behavior. Record review results separately from From Scratch runs. |
+| **Existing client review** | Finding defects and simplifying an existing implementation | Use this mode when the user requests it explicitly. Follow the [Existing client review workflow](#existing-client-review-workflow) and record results in a separate series. |
 
 Use the shared workspace isolation, Git rules, and acceptance checks for the three new-client modes. Follow the full role sequence for the self-contained and short-reference prompts. Follow the Lite workflow when requested. Use the appendix for protocol bytes, module interfaces, and listings. This file takes precedence over `README.md` and `.claude/`.
 
@@ -43,8 +43,8 @@ Use launch options that preserve the Git index, branches, and working tree. The 
 | --- | --- | --- |
 | 1 | Orchestrator | Create the package manifest, `tsconfig.json`, `.env.example`, `src/config.ts`, and the exact listings for `types.ts`, `game/Opcodes.ts`, `net/PacketReader.ts`, `net/PacketWriter.ts`, and `debug/DebugTools.ts`. Run `npm install` and `npm run typecheck`. Verify that dependencies install in the run directory. |
 | 2 | `crypto-porter` | Copy the six crypto modules, `crypto/selfTests.ts`, and `src/selftest.ts` from the appendix. Run `npm run selftest` to reach `12/12` without sockets, then pass `npm run typecheck`. Report the files and commands. |
-| 3 | `guardrails-reviewer` | Verify the code listings and the unchanged known-answer test (KAT) vectors. Review the standalone commands, exit codes, and output supplied by the orchestrator for the files under review. Return findings in read-only mode. |
-| 4 | `fsm-builder` | After the crypto checks pass, copy `net/Connection.ts` and implement `login/LoginClient.ts`, `game/GameClient.ts`, and the linear `index.ts`. Follow the module contracts, state machines, packet handling rules, and timeouts in the appendix. Run `npm run typecheck` and `npm run build`. |
+| 3 | `guardrails-reviewer` | Verify the scaffold and crypto listings and the unchanged known-answer test (KAT) vectors. Review the standalone commands, exit codes, and output supplied by the orchestrator for the files under review. Return findings in read-only mode. |
+| 4 | `fsm-builder` | After the crypto checks and independent crypto review pass, copy `net/Connection.ts` and implement `login/LoginClient.ts`, `game/GameClient.ts`, and the linear `index.ts`. Follow the module contracts, state machines, packet handling rules, and timeouts in the appendix. Run `npm run typecheck` and `npm run build`. |
 | 5 | `guardrails-reviewer` | Review the complete client and matching local acceptance evidence before the client opens sockets. Check disconnect handling, timer cleanup, reporting, and secret handling. Wait for fixes and recheck the affected code. |
 | 6 | `run-debugger` | Use the assigned launcher for live acceptance after local evidence and independent review match the final client. Record commands, exit codes, timings, and a redacted report. On failure, coordinate the fix and required re-review with the orchestrator before retrying. |
 
@@ -62,7 +62,15 @@ The main agent owns implementation, checks, and acceptance. Use the same appendi
 4. Delegate one independent read-only review to `guardrails-reviewer` or to a general-purpose subagent with the same assignment. Supply the run directory, relevant specification sections, and local evidence. Resolve findings and recheck the affected code before network use. Report full acceptance as `BLOCKED` if independent review is unavailable.
 5. Run both live checks with the acceptance tool. Use `debug-l2` on a failure and involve `run-debugger` only when separate diagnosis is useful. Repeat the affected checks after a confirmed fix.
 
-### Comparing the modes
+## Existing client review workflow
+
+1. Copy the specified client into an isolated review directory. Record the applicable [local checks](#acceptance-checks) on the baseline before changing its code.
+2. When live checks are in scope, obtain an independent pre-network review of the baseline and its local evidence before the first live run. Record any finding that prevents a live baseline.
+3. Fix defects or simplify the client, then repeat the affected local checks. Before any new live run, confirm that the pre-network review covers the current files and local evidence. Use the same live commands, settings, and criteria as for the baseline.
+
+When reconciling documentation against an accepted build, use the client's source as the reference for implementation behavior and its run report for the checks and handoffs that actually occurred.
+
+## Comparing the modes
 
 Use fresh isolated directories and run each mode multiple times with the same plan and tool prompts, agent model and settings, Node.js and npm versions, and server configuration. Record time spent generating tools, the execution order, and the cache policy. Use matched cache policies and environments. Report each mode's `PASS`, `FAIL`, and `BLOCKED` counts, median wall time, time per stage, review findings, and retry counts. Keep the exact acceptance criteria and report live branches the server did not exercise.
 

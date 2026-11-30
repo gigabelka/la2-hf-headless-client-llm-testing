@@ -5,9 +5,15 @@ description: Run a standalone HighFive client against a live server, or follow P
 
 ## Benchmark acceptance
 
-As orchestrator, prepare the launcher and local evidence for independent review. As `run-debugger`,
-use the assigned launcher with matching local evidence and review. Follow the [acceptance and
-retry rules](../../../PLANE.md#acceptance-checks) and [report criteria](../../../PLANE.md#agent-report).
+In the [full role sequence](../../../PLANE.md#required-subagents), the orchestrator prepares the
+launcher, runs local acceptance, and submits the evidence for independent review. Once the review
+and local evidence match the final client, `run-debugger` runs both live checks.
+In [Lite](../../../PLANE.md#from-scratch-lite-workflow), the main agent runs both live checks and
+involves `run-debugger` only when separate diagnosis is useful. Follow the
+[acceptance and retry rules](../../../PLANE.md#acceptance-checks) and [report criteria](../../../PLANE.md#agent-report).
+
+For a baseline or follow-up run in [Existing client review](../../../PLANE.md#existing-client-review-workflow),
+check that independent review covers the build and local evidence before connecting.
 
 ## Standalone run
 
