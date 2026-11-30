@@ -5,6 +5,8 @@ description: Check the HighFive client's framing, crypto, state transitions, tim
 
 Verify exact values and edge cases in PLANE.md. Report each violation with the code location and the applicable requirement.
 
+Review the complete evidence package for the current client fingerprint before live acceptance.
+
 - Apply the [listing requirements](../../../PLANE.md#keep-the-implementation-small) for the selected workflow and normalize only line endings when comparing required exact matches. Verify the [known-answer vectors](../../../PLANE.md#reusable-code--copy-verbatim) and confirm that the standalone command exits 0 with `12/12` before sockets. Check both runtime assertions contribute to live `14/14`.
 - [Framing and pipeline](../../../PLANE.md#packet-pipeline) apply one length prefix and decrypt each encrypted body once before opcode dispatch, including packets later ignored. Process pre-initialization game traffic as plaintext. Check [opcodes](../../../PLANE.md#opcode-map-critical--highfive) against both direction maps.
 - [Login](../../../PLANE.md#part-a--login-server) uses the correct Init and AuthLogin pipeline and selects the configured server record with the specified host override and port fallback. Check the [common GameGuard transition](../../../PLANE.md#timeouts--liveness) for silence, redispatch, and a genuine response of `0`.

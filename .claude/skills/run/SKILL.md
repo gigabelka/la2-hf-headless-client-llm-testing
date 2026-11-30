@@ -5,6 +5,8 @@ description: Run a standalone HighFive client against a live server, or follow P
 
 ## Benchmark acceptance
 
+For Lite, copy the versioned tools into the run and follow the plan's fixed-tool workflow.
+
 For a new-client benchmark, follow the live handoff for the
 [full role sequence](../../../PLANE.md#required-subagents) or [Lite](../../../PLANE.md#from-scratch-lite-workflow).
 For an [Existing client review](../../../PLANE.md#existing-client-review-workflow), establish the live scope before the baseline.

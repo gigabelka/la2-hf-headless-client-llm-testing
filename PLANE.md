@@ -2,7 +2,7 @@
 
 Give the agent this instruction from the repository root.
 
-> Follow the entire plan in `PLANE.md` in From Scratch mode. Run the required subagent sequence and report the build and live connection results.
+> Follow `PLANE.md` in From Scratch Lite mode. Build the client, obtain independent review, and report the build and live connection results.
 
 This benchmark measures whether an LLM can build a minimal Node.js and TypeScript client for HighFive protocol `267` that logs in, selects a character, enters the world, stays connected for 60 seconds, and answers server pings. The agent creates the files, installs dependencies, runs the checks, waits for the results, and fixes reproducible defects within the run. Deliver the client directory and a report with measured results.
 
@@ -10,12 +10,12 @@ This benchmark measures whether an LLM can build a minimal Node.js and TypeScrip
 
 | Mode | What it measures | How to run it |
 | --- | --- | --- |
-| **From Scratch, self-contained plan** (default) | Implementation from a single task and coordination of subagents | Give the agent this file, including the complete protocol and code listings. Use a fresh, empty directory for each run. |
-| **From Scratch Lite** | Implementation with one executor, automated checks, and an independent pre-network review | Request this mode explicitly. Use the same isolated inputs and acceptance checks as From Scratch. Follow [the Lite workflow](#from-scratch-lite-workflow) and report it as a separate series. |
+| **From Scratch, self-contained plan** | Implementation from a single task and coordination of subagents | Give the agent this file, including the complete protocol and code listings. Use a fresh, empty directory for each run. |
+| **From Scratch Lite** (default) | Implementation with one executor, automated checks, and an independent pre-network review | Use the same isolated inputs and acceptance checks as From Scratch. Follow [the Lite workflow](#from-scratch-lite-workflow) and report it as a separate series. |
 | **Short plan with a specification reference** | Repository navigation with a smaller initial prompt | Give a short prompt that points to a fixed revision of this file. Follow the full From Scratch role sequence and acceptance checks. Record results in a separate series. |
 | **Existing client review** | Finding defects and simplifying an existing implementation | Use this mode when the user requests it explicitly. Follow the [Existing client review workflow](#existing-client-review-workflow) and record results in a separate series. |
 
-Use the shared workspace isolation, Git rules, and acceptance checks for the three new-client modes. Follow the full role sequence for the self-contained and short-reference prompts. Follow the Lite workflow when requested. Use the appendix for protocol bytes, module interfaces, and listings. This file takes precedence over `README.md` and `.claude/`.
+Use the shared workspace isolation, Git rules, and acceptance checks for the three new-client modes. Follow the full role sequence when explicitly requested. Use the appendix for protocol bytes, module interfaces, and listings. This file takes precedence over `README.md` and `.claude/`.
 
 ## Run scope and inputs
 
@@ -61,11 +61,11 @@ After the FSM handoff and any simplifications, the orchestrator runs local accep
 
 ## From Scratch Lite workflow
 
-The main agent owns implementation, checks, and acceptance. Use the same appendix and fresh lockfile as in From Scratch. Generate the temporary tools from the [prompts below](#prompts-for-temporary-tools).
+The main agent owns implementation, checks, and acceptance. Use the same appendix and fresh lockfile as in From Scratch. Copy the versioned `benchmark-tools/` into `.benchmark-tools/` in the isolated run. Use `node .benchmark-tools/listings.cjs extract <absolute-plan-path> <absolute-run-path>` in the empty run directory, then use `compare` with the same paths to verify all 17 listings. Use the supplied launcher and dispatch fixtures for local acceptance. Verify tools against the acceptance criteria and record the tools revision. If a tool is incomplete or fails, repair it within the run and report the result. Record runs with these fixed tools as a separate series from runs that generate temporary tools.
 
-1. Create `src/config.ts` from the project setup and follow [scaffold verification](#prepare-and-verify-the-scaffold). Continue when the scaffold listings match, installation creates the lockfile, and typecheck exits 0.
-2. Extract the crypto listings, then run `npm run selftest` and `npm run typecheck`. Continue when both exit 0 and the standalone tests report `12/12`. The listing tool verifies the unchanged KAT vectors as part of the source comparison.
-3. Extract the network listing and implement both FSMs and `src/index.ts` from the appendix. Check all listings and run the local checks with the [acceptance tool](#acceptance-tool-prompt). Include the applicable [socket-free dispatch checks](#keep-the-implementation-small) and continue when all required checks pass.
+1. Extract the listings, create `src/config.ts` from the project setup, install dependencies using the run cache and run typecheck. Continue when installation creates the lockfile and typecheck exits 0.
+2. Run `npm run selftest` and `npm run typecheck`. Continue when both exit 0 and the standalone tests report `12/12`. The listing tool verifies the unchanged KAT vectors as part of the source comparison.
+3. Implement both FSMs and `src/index.ts` from the appendix. Check all listings and run local acceptance and applicable [socket-free dispatch checks](#keep-the-implementation-small). Continue when all required checks pass.
 4. Delegate one independent read-only review to `guardrails-reviewer` or to a general-purpose subagent with the same assignment. Supply the run directory, relevant specification sections, and local evidence. Resolve findings and recheck the affected code before network use. Report full acceptance as `BLOCKED` if independent review is unavailable.
 5. Run both live checks with the acceptance tool. Use [Retrying live checks](#retrying-live-checks) on a failure and involve `run-debugger` only when separate diagnosis is useful.
 
@@ -144,7 +144,7 @@ Use these prompts when the workflow needs a tool. Generate tools under `.benchma
 
 Save the report as `RUN_REPORT.md` in the run directory. Provide the result path, environment and model versions, plan revision, final status (`PASS`, `FAIL`, or `BLOCKED`), total run time, and the subagent roles that ran. For Existing client review, state whether live checks were in scope. Include a table with each command, its elapsed time, exit code, and observed result. Break down wall time into dependency installation, subagent stages (including time spent waiting for handoffs), local checks, each required live run, and retries. Label timings that overlap to keep them from being counted twice. For each live run, include the state path, check count, keepalive duration, capture method, ping count, and redacted `notes` where applicable. List fixes or simplifications and any conditions still unverified. Compare the initial and final `git status --short --branch` and `git rev-parse HEAD`. Confirm that `.env`, the Git index, and the user's files were preserved.
 
-Record client failures and temporary tool failures with the check that verified each fix. Preserve this evidence before removing `.benchmark-tools/`. Explain why checks were repeated or reordered. Report input, cached input, and output token counts if the platform supplies them. When the user requests `FIX.md`, use it for the report and include any discrepancies between this plan and the role or skill instructions.
+Record client failures and temporary tool failures with the check that verified each fix. Preserve this evidence before removing `.benchmark-tools/`. Explain why checks were repeated or reordered. Record start and end times for each stage, agent handoff, tool preparation, and review on a common timeline, identifying overlapping work. Record input, cached input, and output token counts by agent and stage when available, otherwise label the unavailable measurements. When the user requests `FIX.md`, use it for the report and include any discrepancies between this plan and the role or skill instructions.
 
 - `PASS` means all checks and handoffs required by the selected mode and scope passed. Both live runs and at least one observed ping reply across them are required in all three new-client modes and in Existing client review when live checks are in scope. For an offline-only Existing client review, `PASS` requires completion of the review and all applicable local checks.
 - `FAIL` means an in-scope implementation defect or a deviation from the applicable workflow remains after fixes.

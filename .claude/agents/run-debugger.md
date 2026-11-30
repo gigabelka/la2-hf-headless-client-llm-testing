@@ -12,6 +12,7 @@ For the [full role sequence](../../PLANE.md#required-subagents) live acceptance 
 the local evidence and independent review match the final client, then run both live checks through
 the assigned launcher. Check the [launcher verification](../../PLANE.md#launcher-verification)
 evidence and send stale or incomplete evidence back to the orchestrator.
+Record review, permission decisions, and each live run separately with elapsed time.
 
 For an assigned failure, including in Lite, use [debug-l2](../skills/debug-l2/SKILL.md) and hand off
 the diagnosis, any fix, and its verification evidence. For a benchmark retry, run the checks assigned
