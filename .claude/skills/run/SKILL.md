@@ -16,12 +16,15 @@ Use the [benchmark report criteria](../../../PLANE.md#agent-report) after both c
 
 ## Standalone run
 
-1. Use the selected client directory with `package.json`, `src/`, and installed dependencies.
-   For a build request, use `build-l2`. Treat the client's `.env` as read-only.
-2. Confirm that `npm run typecheck` exits 0 and that `npm run selftest` exits 0 with
-   `self-tests: 12/12`.
-3. Run `npm run dev` with the external timeout from the acceptance checks. In PowerShell, use
-   `npm.cmd` if execution of `npm.ps1` is restricted.
+1. Use the selected client directory with `src/index.ts` as the working directory. For a build
+   request, use `build-l2`.
+2. Before connecting, confirm that `npm run typecheck` and `npm run selftest` both exit 0 and
+   that the self-test reports `self-tests: 12/12`.
+3. Use the selected client's local `.env` if present. For an isolated client under `build/llm-runs/`
+   with settings in the repository root, use the [child environment procedure](../../../PLANE.md#run-scope-and-inputs)
+   to load the root `.env` at launch. Keep the file read-only and pass its values only via the
+   child environment. Launch `npm run dev` with a 120-second external timeout. In
+   PowerShell, use `npm.cmd` if execution of `npm.ps1` is restricted.
 4. Check the exit code and the single `=== REPORT ===` block. Record the state path, test count,
    keepalive duration, `pingsAnswered` when present, and redacted `notes`. A successful run reaches
    `IN_GAME`, stays connected for at least 60 seconds, reports `PASS` with `14/14`, and exits 0.

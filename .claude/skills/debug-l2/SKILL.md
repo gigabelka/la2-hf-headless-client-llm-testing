@@ -38,7 +38,7 @@ Use the table to route a symptom to the checklist, then confirm exact values in 
 | CharacterSelected ignored | missing zero padding | guardrails → Game FSM (CharacterSelected) |
 | No UserInfo / silent disconnect | enter-world sequence incomplete | guardrails → Game FSM (enter world) |
 | Game packets scrambled | crypt flag ignored / wrong key tail | guardrails → Game crypto |
-| Disconnect at ~60s | pings not answered | guardrails → Keepalive |
+| Server closes the connection before keepalive ends | a missing or rejected ping reply is one possible cause | Check elapsed time from `IN_GAME`, the final report, and sanitized ping diagnostics. The client closes the connection and reports `PASS` after a successful 60 s keepalive. |
 | Server rejects frames | double length prefix | guardrails → Framing |
 | Duplicate EnterWorld warning | UserInfo arrived before CharSelected confirm | guardrails → Game FSM (skipped CharSelected) |
 | Run hangs / never settles | run promise left pending on close | guardrails → Game FSM (server close) |

@@ -17,8 +17,8 @@ Read `.claude/skills/build-l2/SKILL.md` (steps 5–8) and check against `l2-guar
 ## Scope
 
 1. `net/Connection.ts`: **copy verbatim** from PLANE.md `REUSABLE CODE` (TCP + reassembly
-   `[uint16LE size][opcode][payload]`; `send()` prepends the 2-byte LE length itself — **callers never
-   write the length**). `PacketReader.ts` / `PacketWriter.ts` already exist from the scaffold —
+   of `[uint16LE size][body]`; `send()` takes the body and prepends the 2-byte LE length).
+   `PacketReader.ts` / `PacketWriter.ts` already exist from the scaffold —
    don't rewrite them.
 2. `login/LoginClient.ts` — FSM `WAIT_INIT → WAIT_GG_AUTH → WAIT_LOGIN_OK → WAIT_SERVER_LIST →
    WAIT_PLAY_OK`, resolving a `LoginResult` with `ggSkipped`, the session IDs and the resolved
@@ -37,9 +37,8 @@ Read `.claude/skills/build-l2/SKILL.md` (steps 5–8) and check against `l2-guar
 Already written before you were called — **don't rewrite any of these**: crypto modules
 (`src/crypto/*` incl. `GameCrypt.ts` and `selfTests.ts`), and the scaffold's verbatim modules
 `types.ts`, `game/Opcodes.ts`, `net/PacketReader.ts`, `net/PacketWriter.ts`, `debug/DebugTools.ts`,
-plus `config.ts`. `index.ts` imports `loadConfig` from `config`,
-`runLoginCryptoSelfTests`/`runGameCryptoSelfTests` from `crypto/selfTests`, and `report`/`logState`
-from `debug/DebugTools`. If one of them is missing, report that back instead of writing it yourself.
+plus `config.ts`. `index.ts` uses `loadConfig`, both crypto self-test functions, and `report`.
+Each FSM calls `logState` for its transitions. If a dependency is missing, report it to the orchestrator.
 
 ## Key rules (from l2-guardrails — don't reconstruct from memory)
 

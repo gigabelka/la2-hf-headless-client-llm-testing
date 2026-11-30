@@ -142,8 +142,9 @@ per file is fine. All code comments in English.
 
 1. **Node.js 24.15.0** is the benchmark target. See Run scope and inputs for newer Node.js 24 releases. Use **TypeScript** with strict mode enabled.
 2. **All integers are little-endian.**
-3. **Packet framing:** every packet on the wire is `[uint16LE size][1-byte opcode][payload...]`.
-   The 2-byte size field **includes itself**. Example: a 5-byte packet has size `0x0005`.
+3. **Packet framing.** The wire frame is `[uint16LE size][body]`. The size field **includes itself**,
+   so a 5-byte frame has size `0x0005`. The plaintext body is `[1-byte opcode][payload...]`.
+   Decrypt an encrypted body before reading its opcode.
 4. **Strings are UTF-16LE, null-terminated** (two `0x00` bytes terminator), unless stated otherwise.
 5. **Extended packets:** a client extended packet is `[0xD0][2-byte sub-opcode LE][payload]` — the
    sub-opcode is a `uint16LE`, **not** a byte, however small its value. `RequestKeyMapping` has
@@ -1732,8 +1733,10 @@ the byte sequence `00 00 08 00`). Keep the process alive for the 60 s of
 - **Game packets look scrambled.** Verify `gameCrypt.init(xorKey, flag !== 0)` and
   `decrypt(encrypt(x)).equals(x)`. Static key tail: `c8 27 93 01 a1 6c 31 97`. See HARD CONSTRAINTS
   #7 for flag behavior.
-- **Connection closes after a minute.** You aren't answering pings. Reply to every `0xD3` (and the
-  server-extended `0xFE 0x00D3`) with the `0xA8` pong (13-byte body, 15-byte frame).
+- **Connection closes near the end of keepalive.** Measure from `IN_GAME` and check the final report.
+  After 60 s of successful keepalive, the client closes the socket and reports `PASS`. If the server
+  closes it before the deadline, check whether each received `0xD3` or `0xFE 0x00D3` got the expected
+  `0xA8` pong (13-byte body, 15-byte frame).
 - **`send()` writes garbage / server rejects frames.** `Connection.send(body)` expects the body
   WITHOUT the 2-byte length prefix and prepends it internally. Do not prepend the length yourself.
 - **The opcode is wrong and every field is shifted by two bytes.** You parsed the frame instead of

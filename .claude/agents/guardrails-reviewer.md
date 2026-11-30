@@ -15,8 +15,9 @@ and verify the supplied no-socket test results before reviewing the complete cli
 
 ## What to check in `src/`
 
-- **Framing:** packet is `[uint16LE size][1-byte opcode][payload]`, size includes itself;
-  `Connection.send()` prepends the length itself — no manual double length-prefix anywhere.
+- **Framing.** The wire frame is `[uint16LE size][body]` and size includes itself.
+  `Connection.send()` takes the body and prepends the length. Verify that callers read the opcode
+  from the plaintext body after any required decryption.
 - **Opcodes:** the HighFive map from PLANE.md, not "textbook" L2 opcodes.
 - **Login crypto:** Blowfish/NewCrypt/LoginCrypt without `node:crypto` (only `RsaCrypt` is the exception);
   outgoing build order (pad→8 zeros→pad→XOR-checksum→Blowfish); RSA offsets `0x5E`/`0x6E`.

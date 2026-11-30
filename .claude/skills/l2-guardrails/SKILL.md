@@ -7,7 +7,8 @@ Fast checklist to keep the L2 client build correct. Each item cites where PLANE.
 use the plan when a rule needs clarification. For build order, use `build-l2`.
 
 ## Framing & wire format (PLANE.md → HARD CONSTRAINTS)
-- Every packet is `[uint16LE size][1-byte opcode][payload]`; the size field **includes itself**.
+- The wire frame is `[uint16LE size][body]`; size **includes itself**. The plaintext body is
+  `[1-byte opcode][payload]`. For an encrypted body, decrypt before reading the opcode.
 - `Connection.send(body)` prepends the 2-byte LE length internally. **Never prepend length yourself** —
   double-prefixing corrupts every frame.
 - All integers little-endian. Strings UTF-16LE, null-terminated (two `0x00`), unless stated otherwise.
