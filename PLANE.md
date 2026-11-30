@@ -50,7 +50,7 @@ Use launch options that preserve the Git index, branches, and working tree. The 
 
 Run stages that edit files sequentially. The debugger and orchestrator must use the test account for only one live client at a time. The orchestrator verifies each subagent's result and records which role ran, what it found or delivered, and how the result was verified.
 
-After the FSM handoff and any simplifications, the orchestrator runs local acceptance and supplies the results for independent review. The debugger verifies that reviewed evidence matches the final sources, configuration, lockfile, Node version, and emitted JavaScript, then runs live acceptance once. Reuse successful results for unchanged inputs. Repeat checks affected by a change or with missing, failed, or inconclusive evidence.
+After the FSM handoff and any simplifications, the orchestrator runs local acceptance and the applicable [socket-free dispatch checks](#keep-the-implementation-small), then supplies the results for independent review. The debugger verifies that reviewed evidence matches the final sources, configuration, lockfile, Node version, and emitted JavaScript, then runs live acceptance once. Reuse successful results for unchanged inputs. Repeat checks affected by a change or with missing, failed, or inconclusive evidence.
 
 ## From Scratch Lite workflow
 
@@ -58,7 +58,7 @@ The main agent owns implementation, checks, and acceptance. Use the same appendi
 
 1. Use the [listing tool prompt](#listing-tool-prompt) to generate the tool and extract the scaffold. Create `src/config.ts` from the project setup and run `npm install --cache .npm-cache` and `npm run typecheck`. Continue when installation creates the lockfile and typecheck exits 0.
 2. Extract the crypto listings, then run `npm run selftest` and `npm run typecheck`. Continue when both exit 0 and the standalone tests report `12/12`. The listing tool verifies the unchanged KAT vectors as part of the source comparison.
-3. Extract the network listing and implement both FSMs and `src/index.ts` from the appendix. Check all listings and run the local checks with the [acceptance tool](#acceptance-tool-prompt). Continue when both invocations exit 0.
+3. Extract the network listing and implement both FSMs and `src/index.ts` from the appendix. Check all listings and run the local checks with the [acceptance tool](#acceptance-tool-prompt). Include the applicable [socket-free dispatch checks](#keep-the-implementation-small) and continue when all required checks pass.
 4. Delegate one independent read-only review to `guardrails-reviewer` or to a general-purpose subagent with the same assignment. Supply the run directory, relevant specification sections, and local evidence. Resolve findings and recheck the affected code before network use. Report full acceptance as `BLOCKED` if independent review is unavailable.
 5. Run both live checks with the acceptance tool. Use `debug-l2` on a failure and involve `run-debugger` only when separate diagnosis is useful. Repeat the affected checks after a confirmed fix.
 
@@ -66,7 +66,9 @@ The main agent owns implementation, checks, and acceptance. Use the same appendi
 
 1. Copy the specified client into an isolated review directory. Record the applicable [local checks](#acceptance-checks) on the baseline before changing its code.
 2. When live checks are in scope, obtain an independent pre-network review of the baseline and its local evidence before the first live run. Record any finding that prevents a live baseline.
-3. Fix defects or simplify the client, then repeat the affected local checks. Before any new live run, confirm that the pre-network review covers the current files and local evidence. Use the same live commands, settings, and criteria as for the baseline.
+3. Fix defects or simplify the client, then repeat the affected local checks, including applicable [socket-free dispatch checks](#keep-the-implementation-small). Before any new live run, confirm that the pre-network review covers the current files and local evidence. Use the same live commands, settings, and criteria as for the baseline.
+
+Review the existing implementation against the protocol and applicable checks. Require verbatim matches for files governed by an explicit listing requirement in the review scope. Preserve the known-answer test vectors when editing tests.
 
 When reconciling documentation against an accepted build, use the client's source as the reference for implementation behavior and its run report for the checks and handoffs that actually occurred.
 
@@ -78,7 +80,7 @@ Use fresh isolated directories and run each mode multiple times with the same pl
 
 - Follow the layout in `PROJECT SETUP` and the exact dependency versions for `dotenv`, `typescript`, and `@types/node` in the appendix. Use one client entry point and a separate command for standalone crypto tests. Pass data between the login and game stages in memory through the shared contract. Print one final report.
 - Keep separate startup phases, frameworks, networking libraries, duplicate parsers, temporary scripts, and unnecessary state-machine wrappers out of the deliverable. Remove only helper files and unused code created during this run, after checking their callers. Add a module only if it improves readability in a specific way or removes actual duplication.
-- Preserve the verbatim listings, KAT vectors, required protocol branches, and diagnostic fields. For each substantive simplification, describe the change and the check that confirms it preserved behavior. Infrastructure changes and removal of existing packages require a separate task.
+- Preserve the verbatim listings in new-client builds and apply the [listing rules for existing clients](#existing-client-review-workflow) during review. Preserve KAT vectors, required protocol branches, and diagnostic fields. For each substantive simplification, describe the change and the check that confirms it preserved behavior. Infrastructure changes and removal of existing packages require a separate task.
 - For changes to ping or GameGuard dispatch, verify the affected branches with synthetic inputs and a socket-free connection stub before live review. Cover both ping formats, pre-initialization plaintext, actual `GGAuth` with response `0`, silence, and unexpected-opcode redispatch as applicable.
 
 ## Acceptance checks

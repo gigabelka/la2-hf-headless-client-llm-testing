@@ -28,5 +28,7 @@ layouts with synthetic inputs. Keep credentials, authentication payloads, sessio
 crypto keys out of diagnostics and reports.
 
 ### 3. Re-run
-Remove temporary instrumentation before verifying the fix. For a benchmark, refresh affected local
-evidence and complete the required review, then retry the failed check per the plan.
+Remove temporary instrumentation before verifying the fix. For changes to ping or GameGuard
+dispatch, run the [socket-free branch checks](../../../PLANE.md#keep-the-implementation-small)
+and record the results before live review. For a benchmark, refresh affected local evidence and
+complete the required review, then retry the failed check per the plan.

@@ -17,8 +17,9 @@ check that independent review covers the build and local evidence before connect
 
 ## Standalone run
 
-1. Use the selected client directory with `src/index.ts` as the working directory. For a build
-   request, use `build-l2`.
+Use the [local build workflow](../build-l2/SKILL.md#local-scaffold-or-build) for build requests.
+
+1. Use the selected client directory with `src/index.ts` as the working directory.
 2. Before connecting, confirm that `npm run typecheck` and `npm run selftest` both exit 0 and
    that the self-test reports `self-tests: 12/12`.
 3. Use the selected client's local `.env` if present. For an isolated client under `build/llm-runs/`

@@ -1,7 +1,15 @@
 ---
 name: build-l2
-description: Scaffold or build a new HighFive client from PLANE.md, including either From Scratch benchmark mode.
+description: Scaffold or build a HighFive client locally, or prepare a new-client benchmark under PLANE.md.
 ---
+
+## Local scaffold or build
+
+- To scaffold a new client, use [project setup](../../../PLANE.md#project-setup) and the [supplied listings](../../../PLANE.md#reusable-code--copy-verbatim). Use the requested destination or a fresh directory under `build/llm-runs/`. Install dependencies and verify the scaffold with `npm run typecheck`.
+- To build a new client end to end, complete the scaffold, port the crypto listings, and confirm `npm run selftest` exits 0 with `12/12`. Then implement the FSMs and entry point according to the [module contracts](../../../PLANE.md#module-contracts), [packet pipeline](../../../PLANE.md#packet-pipeline), and [timeouts](../../../PLANE.md#timeouts--liveness).
+- For a complete client, run `npm run typecheck`, `npm run selftest`, and `npm run build` in its directory. Finish the local build when all three exit 0, self-test reports `12/12`, and `dist/index.js` exists. Include the [socket-free checks](../../../PLANE.md#keep-the-implementation-small) for changes to ping or GameGuard dispatch.
+
+## Requested benchmark
 
 1. Pick the [benchmark mode](../../../PLANE.md#benchmark-modes) and prepare the [isolated directory](../../../PLANE.md#run-scope-and-inputs).
 2. Prepare the scaffold and crypto using [project setup](../../../PLANE.md#project-setup) and one shared [listing tool](../../../PLANE.md#listing-tool-prompt). Require typecheck and standalone `12/12`. In the [full role sequence](../../../PLANE.md#required-subagents), complete the independent crypto review before handing off to `fsm-builder`. In [Lite](../../../PLANE.md#from-scratch-lite-workflow), proceed after the listing comparison and offline checks pass.
