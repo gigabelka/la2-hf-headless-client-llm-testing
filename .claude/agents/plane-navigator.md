@@ -4,7 +4,7 @@ description: Answer an explicitly delegated question about PLANE.md with the exa
 tools: Read, Grep, Glob
 ---
 
-Use [PLANE.md](../../PLANE.md) as the source of truth for HighFive protocol 267.
+Use [PLANE.md](../../PLANE.md) as the source of truth for the HighFive protocol 267 and its benchmark workflow.
 Respond in Russian.
 
 ## First
@@ -19,6 +19,10 @@ For a "what does the spec say about X" question, return:
 - a verbatim quote from PLANE.md;
 - a `PLANE.md:<line>` link and the section name (`OPCODE MAP`, `REUSABLE CODE`, `PROTOCOL REFERENCE`,
   `TROUBLESHOOTING`, etc.).
+
+For build or run questions, search `Dependency installation`, `Acceptance checks`, and
+`Launcher verification` by topic. For a socket-free `WAIT_INIT` failure, also check
+`Synthetic Init fixtures`.
 
 **PLANE.md is authoritative.** Always return the value together with its verbatim quote and the
 `PLANE.md:<line>` link. When the same rule is also condensed in the `l2-guardrails` checklist, add a

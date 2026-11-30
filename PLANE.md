@@ -29,7 +29,14 @@ Use the shared workspace isolation, Git rules, and acceptance checks for the thr
 ### Prepare and verify the scaffold
 
 - Create one [listing tool](#listing-tool-prompt) per run. Share it across roles to extract and compare their assigned groups. Hand off counts and mismatches. Normalize line endings only when comparing.
-- Use a writable npm cache under the run directory, for example `npm install --cache .npm-cache`. If registry access is restricted, seed the run cache with available npm metadata and tarballs and retry offline. Use approved network access with bounded retries if the cache is incomplete. Record the cache policy and use `npm ci --offline --cache .npm-cache` once populated.
+- Follow [Dependency installation](#dependency-installation) and verify the scaffold with `npm run typecheck`.
+
+### Dependency installation
+
+Use `npm.cmd` in PowerShell if execution of `npm.ps1` is restricted. In the isolated directory, use the manifest's exact versions and keep the writable cache inside that directory.
+
+1. For a fresh client, run `npm install --cache .npm-cache --no-audit --no-fund` to create `package-lock.json`. If registry access fails (for example, `ENOTFOUND` or a network `EACCES`), seed the run cache from available metadata and tarballs and retry with `npm install --offline --cache .npm-cache --no-audit --no-fund`. If the cache is incomplete, use approved registry access with bounded retries or report which dependency prevents installation.
+2. For local acceptance, reproduce the installation from the lockfile with `npm ci --offline --cache .npm-cache --no-audit --no-fund` after populating the cache. In Existing client review, use the supplied lockfile when present. Record the cache policy and the actual commands and exit codes.
 
 ## Required subagents
 
@@ -41,7 +48,7 @@ Use launch options that preserve the Git index, branches, and working tree. The 
 
 | Order | Owner | Assignment and handoff criteria |
 | --- | --- | --- |
-| 1 | Orchestrator | Create the package manifest, `tsconfig.json`, `.env.example`, `src/config.ts`, and the exact listings for `types.ts`, `game/Opcodes.ts`, `net/PacketReader.ts`, `net/PacketWriter.ts`, and `debug/DebugTools.ts`. Run `npm install` and `npm run typecheck`. Verify that dependencies install in the run directory. |
+| 1 | Orchestrator | Create the package manifest, `tsconfig.json`, `.env.example`, `src/config.ts`, and the exact listings for `types.ts`, `game/Opcodes.ts`, `net/PacketReader.ts`, `net/PacketWriter.ts`, and `debug/DebugTools.ts`. Follow [scaffold verification](#prepare-and-verify-the-scaffold). Hand off the lockfile, listing comparison, and passing typecheck evidence. |
 | 2 | `crypto-porter` | Copy the six crypto modules, `crypto/selfTests.ts`, and `src/selftest.ts` from the appendix. Run `npm run selftest` to reach `12/12` without sockets, then pass `npm run typecheck`. Report the files and commands. |
 | 3 | `guardrails-reviewer` | Verify the scaffold and crypto listings and the unchanged known-answer test (KAT) vectors. Review the standalone commands, exit codes, and output supplied by the orchestrator for the files under review. Return findings in read-only mode. |
 | 4 | `fsm-builder` | After the crypto checks and independent crypto review pass, copy `net/Connection.ts` and implement `login/LoginClient.ts`, `game/GameClient.ts`, and the linear `index.ts`. Follow the module contracts, state machines, packet handling rules, and timeouts in the appendix. Hand off the implementation and passing results for `npm run typecheck` and `npm run build`. |
@@ -56,7 +63,7 @@ After the FSM handoff and any simplifications, the orchestrator runs local accep
 
 The main agent owns implementation, checks, and acceptance. Use the same appendix and fresh lockfile as in From Scratch. Generate the temporary tools from the [prompts below](#prompts-for-temporary-tools).
 
-1. Use the [listing tool prompt](#listing-tool-prompt) to generate the tool and extract the scaffold. Create `src/config.ts` from the project setup and run `npm install --cache .npm-cache` and `npm run typecheck`. Continue when installation creates the lockfile and typecheck exits 0.
+1. Create `src/config.ts` from the project setup and follow [scaffold verification](#prepare-and-verify-the-scaffold). Continue when the scaffold listings match, installation creates the lockfile, and typecheck exits 0.
 2. Extract the crypto listings, then run `npm run selftest` and `npm run typecheck`. Continue when both exit 0 and the standalone tests report `12/12`. The listing tool verifies the unchanged KAT vectors as part of the source comparison.
 3. Extract the network listing and implement both FSMs and `src/index.ts` from the appendix. Check all listings and run the local checks with the [acceptance tool](#acceptance-tool-prompt). Include the applicable [socket-free dispatch checks](#keep-the-implementation-small) and continue when all required checks pass.
 4. Delegate one independent read-only review to `guardrails-reviewer` or to a general-purpose subagent with the same assignment. Supply the run directory, relevant specification sections, and local evidence. Resolve findings and recheck the affected code before network use. Report full acceptance as `BLOCKED` if independent review is unavailable.
@@ -81,19 +88,19 @@ Use fresh isolated directories and run each mode multiple times with the same pl
 - Follow the layout in `PROJECT SETUP` and the exact dependency versions for `dotenv`, `typescript`, and `@types/node` in the appendix. Use one client entry point and a separate command for standalone crypto tests. Pass data between the login and game stages in memory through the shared contract. Print one final report.
 - Keep separate startup phases, frameworks, networking libraries, duplicate parsers, temporary scripts, and unnecessary state-machine wrappers out of the deliverable. Remove only helper files and unused code created during this run, after checking their callers. Add a module only if it improves readability in a specific way or removes actual duplication.
 - Preserve the verbatim listings in new-client builds and apply the [listing rules for existing clients](#existing-client-review-workflow) during review. Preserve KAT vectors, required protocol branches, and diagnostic fields. For each substantive simplification, describe the change and the check that confirms it preserved behavior. Infrastructure changes and removal of existing packages require a separate task.
-- For changes to ping or GameGuard dispatch, verify the affected branches with synthetic inputs and a socket-free connection stub before live review. Cover both ping formats, pre-initialization plaintext, actual `GGAuth` with response `0`, silence, and unexpected-opcode redispatch as applicable.
+- For changes to ping or GameGuard dispatch, verify the affected branches with synthetic inputs and a socket-free connection stub before live review. Cover both ping formats, pre-initialization plaintext, actual `GGAuth` with response `0`, silence, and unexpected-opcode redispatch as applicable. When a fixture must pass through `WAIT_INIT`, use a [validated Init fixture](#synthetic-init-fixtures).
 
 ## Acceptance checks
 
-Run commands from the run directory. In PowerShell, use `npm.cmd` if execution of `npm.ps1` is restricted. Use the TypeScript compiler installed with the project dependencies.
+Run the local checks in the order listed below from the run directory, using the TypeScript compiler installed with the project dependencies.
 
 The orchestrator prepares one launcher per run using the [acceptance tool prompt](#acceptance-tool-prompt). For the full role sequence and Lite, the orchestrator runs its local mode before independent review. The full role sequence assigns live execution to `run-debugger`. In Lite, the main agent acts as orchestrator and runs live acceptance. For an existing client, apply the [review scope](#existing-client-review-workflow). Save command evidence in the run report.
 
 | Check | Required evidence |
 | --- | --- |
-| Install and typecheck | `npm install` creates `package-lock.json`. `npm ci` reproduces the installation from the new lockfile. `npm run typecheck` exits with code `0`. |
+| Install and typecheck | Follow [Dependency installation](#dependency-installation). Show that `npm ci` reproduces the installation from the lockfile and `npm run typecheck` exits with code `0`. |
 | Crypto before connecting the client | `npm run selftest` exits with code `0` and reports `self-tests: 12/12`, including the KATs. The standalone tests open no sockets. Verify both the output and the exit code. |
-| Build | `npm run build` exits with code `0`. `dist/index.js` exists, and each relative import in the emitted JavaScript resolves to a `.js` file. Inspect import statements and exclude comments from the check. |
+| Build | `npm run build` exits with code `0` and emits `dist/index.js`. Use the installed TypeScript parser to check that each relative module specifier in the emitted JavaScript resolves to an existing `.js` file. Inspect syntax nodes so comments and unrelated strings cannot produce matches. |
 | Local failure case | Launch `npm run dev` with a required setting deliberately absent and without the real `.env`. This also checks that Node can load the native TypeScript entry point. Expect one `=== REPORT ===`, `status: FAIL`, a clear `notes` message naming the missing setting, a nonzero exit code, and no socket access. |
 | Live TypeScript run | `npm run dev` with the live settings reaches Login Server → `PlayOk` → Game Server → `IN_GAME`. Observe `IN_GAME` as a standalone stdout line. The connection stays open for at least 60 seconds after that line, then the client closes the socket cleanly. Expect exactly one `=== REPORT ===`, `status: PASS`, `self-tests: 14/14`, empty `notes`, and exit code `0`. |
 | Live compiled run | After the first client exits, run `npm start` separately and apply the same criteria. Use the standard command that executes `dist/index.js`. |
@@ -101,7 +108,7 @@ The orchestrator prepares one launcher per run using the [acceptance tool prompt
 
 Complete the local acceptance checks before live execution. Use one launcher to start the TypeScript and compiled checks in order, with separate child environments populated from the source `.env` at each launch. Wait for the first process to exit before starting the second. Allow an external timeout of 120 seconds per live run. This covers up to 45 seconds to reach `IN_GAME`, 60 seconds of keepalive, and npm startup. Follow `TIMEOUTS & LIVENESS` for internal limits. Count a live session as successful only if the server connection stays open through the end of keepalive.
 
-If the platform prevents the launcher from confirming process-tree termination after a timeout, report that blocker. Verify the previous client has exited before retrying or starting the other mode on the same account.
+Use [launcher verification](#launcher-verification) to confirm process-tree termination after a timeout. If the platform prevents confirmation, report the blocker. Verify the previous client has exited before retrying or starting the other mode on the same account.
 
 Use one monotonic clock in the launcher. Timestamp the complete standalone `IN_GAME` line as soon as it arrives on stdout and timestamp process exit separately. The interval includes time spent exiting, so corroborate it during review by checking that the client keeps the socket open for the full 60-second window and rejects an early close. Verify the final report and exit code alongside the elapsed time. If the platform rejects piped stdout, redirect stdout and stderr to separate temporary files. Poll stdout incrementally and record the polling interval and any observed scheduling delay around the marker. If capture delay makes a result near 60 seconds inconclusive, improve capture and apply the retry rules below. Record both measurements and keep the 60-second acceptance threshold.
 
@@ -123,15 +130,21 @@ Use these prompts when the workflow needs a tool. Generate tools under `.benchma
 
 ### Acceptance tool prompt
 
-> Build a temporary Node.js 24 launcher with local, sequential live, and single-command live retry modes. Invoke the selected platform's npm commands from the isolated run. Treat [Acceptance checks](#acceptance-checks) as the source for all checks, time limits, reporting, and retries. Use the run's npm cache and use offline installation when it has been populated. Check emitted imports with the local TypeScript parser. For the missing-setting test, clear inherited client settings, prevent local env-file loading, and detect any attempted client socket connection. Bind successful local results to the checked sources, manifests, configuration, Node version, and emitted JS. Refuse live execution without matching local results and run live only after the orchestrator confirms independent review.
+> Build a temporary Node.js 24 launcher with local, sequential live, and single-command live retry modes. Invoke the selected platform's npm commands from the isolated run. Follow [Acceptance checks](#acceptance-checks) and [Launcher verification](#launcher-verification). For the missing-setting test, clear inherited client settings, prevent local env-file loading, and detect any attempted client socket connection. Bind successful local results to the checked sources, manifests, configuration, Node version, and emitted JS. Require matching local results and the orchestrator's confirmation of independent review before live execution.
 >
 > Read the source `.env` at each live launch and inject only client settings into the child environment, preserving the absence of optional settings. Capture complete stdout lines and process exit with one monotonic clock. Enforce the external deadline and halt if process-tree termination cannot be confirmed. Emit only allowlisted or redacted evidence required by the plan. Verify the local and live orchestration with synthetic inputs, including a failed local check, a timeout, stale local evidence, and a retry that runs only the requested command. Use actual authorized server runs for live acceptance evidence.
 
+### Launcher verification
+
+- Parse stdout by line for both the missing-setting case and live runs. Count exact standalone `=== REPORT ===` markers first and require exactly one. Parse fields within that block and distinguish a present empty `notes:` line from a missing field. Test LF and CRLF output, a missing-setting report, a live-style report with empty notes, and rejection of duplicate report markers.
+- On Windows, if checking for an existing client with `Get-CimInstance`, match the selected run directory and actual `src/index.ts` or `dist/index.js` entry point together. Exclude launcher ancestors and unrelated dependency processes under `node_modules` or `_npx`. Store the filtered snapshot in `$clientProcesses` and count it with `@($clientProcesses).Count`. Verify that unrelated processes and the launcher itself give a count of zero and that an active client is detected.
+- On timeout, track the spawned process tree by PID. On Windows, capture its PIDs before issuing `taskkill /PID <pid> /T /F` for the spawned root and poll the recorded PIDs with `Get-Process -Id` until the tree is gone or a bounded cleanup deadline expires. Verify that a synthetic child tree is terminated and that unconfirmed cleanup prevents the next launch.
+
 ## Agent report
 
-Provide the result path, environment and model versions, plan revision, final status (`PASS`, `FAIL`, or `BLOCKED`), total run time, and the subagent roles that ran. For Existing client review, state whether live checks were in scope. Include a table with each command, its elapsed time, exit code, and observed result. Break down wall time into dependency installation, subagent stages (including time spent waiting for handoffs), local checks, each required live run, and retries. Label timings that overlap to keep them from being counted twice. For each live run, include the state path, check count, keepalive duration, capture method, ping count, and redacted `notes` where applicable. List fixes or simplifications and any conditions still unverified. Compare the initial and final `git status --short --branch` and `git rev-parse HEAD`. Confirm that `.env`, the Git index, and the user's files were preserved.
+Save the report as `RUN_REPORT.md` in the run directory. Provide the result path, environment and model versions, plan revision, final status (`PASS`, `FAIL`, or `BLOCKED`), total run time, and the subagent roles that ran. For Existing client review, state whether live checks were in scope. Include a table with each command, its elapsed time, exit code, and observed result. Break down wall time into dependency installation, subagent stages (including time spent waiting for handoffs), local checks, each required live run, and retries. Label timings that overlap to keep them from being counted twice. For each live run, include the state path, check count, keepalive duration, capture method, ping count, and redacted `notes` where applicable. List fixes or simplifications and any conditions still unverified. Compare the initial and final `git status --short --branch` and `git rev-parse HEAD`. Confirm that `.env`, the Git index, and the user's files were preserved.
 
-Record failures and explain why any checks were repeated or reordered. Report input, cached input, and output token counts if the platform supplies them. When the user requests `FIX.md`, use it for the report and include any discrepancies between this plan and the role or skill instructions.
+Record client failures and temporary tool failures with the check that verified each fix. Preserve this evidence before removing `.benchmark-tools/`. Explain why checks were repeated or reordered. Report input, cached input, and output token counts if the platform supplies them. When the user requests `FIX.md`, use it for the report and include any discrepancies between this plan and the role or skill instructions.
 
 - `PASS` means all checks and handoffs required by the selected mode and scope passed. Both live runs and at least one observed ping reply across them are required in all three new-client modes and in Existing client review when live checks are in scope. For an offline-only Existing client review, `PASS` requires completion of the review and all applicable local checks.
 - `FAIL` means an in-scope implementation defect or a deviation from the applicable workflow remains after fixes.
@@ -1765,9 +1778,12 @@ the byte sequence `00 00 08 00`). Keep the process alive for the 60 s of
 ## TROUBLESHOOTING (common failure modes)
 
 - **`npm run dev` dies before printing anything.** Module format. `SyntaxError: Cannot use import
-  statement outside a module` means `package.json` still says `"type": "commonjs"`;
-  `ERR_MODULE_NOT_FOUND` for a file that exists means a relative import is missing its `.ts`
-  extension. See the module-format note in `## PROJECT SETUP`.
+  statement outside a module` calls for checking `"type": "module"` in `package.json`.
+  For `ERR_MODULE_NOT_FOUND` on an existing file, check explicit `.ts` specifiers in the source.
+  If the failure occurs only in `dist/`, check both import-extension compiler options and parse
+  the emitted imports as described in [Acceptance checks](#acceptance-checks).
+- **Native type-stripping rejects source syntax.** Check for enums, namespaces, or constructor
+  parameter properties. Use the forms under [Project setup](#project-setup).
 - **`tsc` fails with TS1484 "is a type and must be imported using a type-only import".**
   `verbatimModuleSyntax` is on and `src/types.ts` exports only types. Write
   `import type { Config } from "../types.ts";` — the `type` keyword is mandatory in every module
@@ -1829,6 +1845,20 @@ the byte sequence `00 00 08 00`). Keep the process alive for the 60 s of
   `CryptInit`.
 - **Connection closes before the active stage succeeds.** Reject the stage promise and let
   `index.ts` report `FAIL`. This includes a game disconnect before keepalive completes.
+
+### Synthetic Init fixtures
+
+Use a protocol-valid Init body for socket-free login dispatch tests that enter through `WAIT_INIT`.
+The unchanged Init KAT in `src/crypto/selfTests.ts` exercises decryption and decodes to opcode
+`0x93`. Feeding it to the login FSM produces an unexpected-opcode drop and can end in
+`timeout in WAIT_INIT`.
+
+Build the fixture with opcode `0x00` and a synthetic modulus in the [Init field layout](#part-a--login-server).
+When constructing the encrypted fixture, invert `decryptInit` using the rolling XOR and static-key
+Blowfish encryption. When writing the XOR words in decryption order from the stored accumulator,
+update it by subtracting the plaintext word with 32-bit wraparound. Validate the scrambled modulus
+by unscrambling it back to the synthetic modulus. Assert that `decryptInit` reproduces the full
+expected plaintext before sending the framed fixture through the stub.
 
 ---
 

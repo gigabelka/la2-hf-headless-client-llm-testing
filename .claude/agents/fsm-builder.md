@@ -10,4 +10,4 @@ Respond in Russian. Own the FSM handoff in [Required subagents](../../PLANE.md#r
 2. Use the [common GameGuard transition](../../PLANE.md#timeouts--liveness) and [shared ping handler](../../PLANE.md#part-b--game-server-flag-driven-16-byte-shifting-xor).
 3. Run `npm run typecheck` and `npm run build`. Hand off when both exit 0 and the client has one entry point and one final report.
 
-Return changed paths, command results, timings, and unresolved findings. The orchestrator picks up local acceptance and socket-free dispatch checks at the [FSM handoff](../../PLANE.md#required-subagents).
+Return changed paths, command results, timings, and unresolved findings. The orchestrator picks up local acceptance and socket-free dispatch checks at the [FSM handoff](../../PLANE.md#required-subagents). For a dispatch failure at `WAIT_INIT`, verify the [synthetic fixture](../../PLANE.md#synthetic-init-fixtures) before attributing the failure to the FSM.

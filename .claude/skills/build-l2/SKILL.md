@@ -5,9 +5,9 @@ description: Scaffold or build a HighFive client locally, or prepare a new-clien
 
 ## Local scaffold or build
 
-- To scaffold a new client, use [project setup](../../../PLANE.md#project-setup) and the [supplied listings](../../../PLANE.md#reusable-code--copy-verbatim). Use the requested destination or a fresh directory under `build/llm-runs/`. Install dependencies and verify the scaffold with `npm run typecheck`.
+- To scaffold a new client, use [project setup](../../../PLANE.md#project-setup) and the [supplied listings](../../../PLANE.md#reusable-code--copy-verbatim). Use the requested destination or a fresh directory under `build/llm-runs/`. Follow [dependency installation](../../../PLANE.md#dependency-installation) for the isolated cache and offline fallback, then verify the scaffold with `npm run typecheck`.
 - To build a new client end to end, complete the scaffold, port the crypto listings, and confirm `npm run selftest` exits 0 with `12/12`. Then implement the FSMs and entry point according to the [module contracts](../../../PLANE.md#module-contracts), [packet pipeline](../../../PLANE.md#packet-pipeline), and [timeouts](../../../PLANE.md#timeouts--liveness).
-- For a complete client, run `npm run typecheck`, `npm run selftest`, and `npm run build` in its directory. Finish the local build when all three exit 0, self-test reports `12/12`, and `dist/index.js` exists. Include the [socket-free checks](../../../PLANE.md#keep-the-implementation-small) for changes to ping or GameGuard dispatch.
+- For a complete client, run `npm run typecheck`, `npm run selftest`, and `npm run build` in that order from its directory. Require exit 0 for all three, self-test `12/12`, and the [emitted JavaScript checks](../../../PLANE.md#acceptance-checks). Include the [socket-free checks](../../../PLANE.md#keep-the-implementation-small) for changes to ping or GameGuard dispatch.
 
 ## New-client benchmark
 

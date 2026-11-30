@@ -1,12 +1,17 @@
 ---
 name: debug-l2
-description: Diagnose a failing run of the headless L2 client by mapping the symptom to PLANE.md's TROUBLESHOOTING table, verifying crypto in isolation first. Use when the run reports FAIL, the client disconnects, packets look scrambled, or IN_GAME never prints.
+description: Diagnose HighFive client build, launcher, or protocol failures. Use when installation or acceptance fails, the client disconnects, packets look scrambled, or IN_GAME never prints.
 argument-hint: "What symptom are you seeing?"
 ---
 
-Diagnose the symptom in `$ARGUMENTS`. If empty, use the last `=== REPORT ===` block
-(`notes:`, `state-path:`) and preceding output. State the observed symptom.
+Diagnose the symptom in `$ARGUMENTS`. If empty, use the failed command, its output, and the last
+`=== REPORT ===` block (`notes:`, `state-path:`) when present. State the observed symptom.
 Use [Troubleshooting](../../../PLANE.md#troubleshooting-common-failure-modes) to map the symptom to a hypothesis and verify it against the specification.
+
+Route installation errors to [dependency installation](../../../PLANE.md#dependency-installation).
+For launcher failures involving process detection, timeout cleanup, or report parsing, reproduce the
+failure with the corresponding [launcher verification](../../../PLANE.md#launcher-verification) check.
+For a client protocol failure, use the sequence below.
 
 ## Process
 
@@ -27,6 +32,9 @@ Start with state, decoded opcode, and body length. If field bytes are needed, lo
 selected non-sensitive fields and compare them to the protocol reference. Inspect full packet
 layouts with synthetic inputs. Keep credentials, authentication payloads, session IDs, and
 crypto keys out of diagnostics and reports.
+
+If a socket-free login test stalls at `WAIT_INIT`, verify the [synthetic Init fixture](../../../PLANE.md#synthetic-init-fixtures)
+before changing the client.
 
 ### 3. Re-run
 Remove temporary instrumentation before verifying the fix. For a benchmark, report the confirmed
