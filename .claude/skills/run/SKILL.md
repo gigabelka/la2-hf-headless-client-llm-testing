@@ -5,14 +5,9 @@ description: Run a standalone HighFive client against a live server, or follow P
 
 ## Benchmark acceptance
 
-Use [Acceptance checks](../../../PLANE.md#acceptance-checks) from the isolated run directory.
-Complete the local checks first. Use a single launcher to run `npm run dev` and then `npm start`
-after the first process exits. Follow the acceptance instructions for the external timeout,
-monotonic keepalive measurement, and retries.
-
-At each live launch, inject the source `.env` into the child environment after clearing inherited
-client settings, as specified in [Run scope and inputs](../../../PLANE.md#run-scope-and-inputs).
-Use the [benchmark report criteria](../../../PLANE.md#agent-report) after both commands finish.
+Generate the temporary launcher from the [acceptance tool prompt](../../../PLANE.md#acceptance-tool-prompt).
+Complete local checks and independent review before the two live commands. Follow the [acceptance
+and retry rules](../../../PLANE.md#acceptance-checks) and [report criteria](../../../PLANE.md#agent-report).
 
 ## Standalone run
 

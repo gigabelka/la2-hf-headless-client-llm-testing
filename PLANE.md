@@ -11,10 +11,11 @@ This benchmark measures whether an LLM can build a minimal Node.js and TypeScrip
 | Mode | What it measures | How to run it |
 | --- | --- | --- |
 | **From Scratch, self-contained plan** (default) | Implementation from a single task and coordination of subagents | Give the agent this file, including the complete protocol and code listings. Use a fresh, empty directory for each run. |
+| **From Scratch Lite** | Implementation with one executor, automated checks, and an independent pre-network review | Request this mode explicitly. Use the same isolated inputs and acceptance checks as From Scratch. Follow [the Lite workflow](#from-scratch-lite-workflow) and report it as a separate series. |
 | **Short plan with a specification reference** | Repository navigation with a smaller initial prompt | For a separate benchmark series, use the orchestration instructions in this file and take the exact requirements from a fixed version of `PLANE.md`. Compare results within that series. |
 | **Existing client review** | Finding defects and simplifying an existing implementation | Use this mode when the user requests it explicitly. Copy the specified implementation, record baseline results, simplify the code, and repeat the checks. Record this series separately. |
 
-The instructions below apply to From Scratch mode. Follow this plan for workspace isolation, subagents, Git, and acceptance. Use the appendix for exact protocol bytes, module interfaces, and supplied code listings. See `README.md` for the project overview and `.claude/` for the skills and agents. If they conflict with this file, follow this file.
+The instructions below apply to both From Scratch modes. Use the selected mode's role sequence and the shared workspace isolation, Git rules, and acceptance checks. Use the appendix for exact protocol bytes, module interfaces, and supplied code listings. This file takes precedence over `README.md` and `.claude/`.
 
 ## Run scope and inputs
 
@@ -32,6 +33,8 @@ The instructions below apply to From Scratch mode. Follow this plan for workspac
 
 ## Required subagents
 
+This sequence applies to **From Scratch, self-contained plan**. For Lite, use the next section.
+
 The orchestrator must launch subagents through the platform's subagent mechanism and wait for each handoff. If the named roles are unavailable, assign the same work to general-purpose subagents. Give each subagent this file, the relevant sections, the absolute run directory, the files they may touch, and the restrictions on Git, secrets, and other implementations. Avoid launch options that create a Git worktree or branch. The orchestrator alone launches and coordinates subagents. The active platform governs tool and network permissions. The tool lists in `.claude/agents/` and permissions in `.claude/settings.json` apply to Claude Code. If the platform cannot launch subagents, report the full run as `BLOCKED` and list the local checks you were able to complete.
 
 | Order | Owner | Assignment and handoff criteria |
@@ -47,6 +50,20 @@ Run stages that edit files sequentially. The debugger and orchestrator must use 
 
 The debugger performs full acceptance once for the final client and hands off the commands, exit codes, elapsed times, and redacted output. The orchestrator verifies that this evidence covers the final sources, configuration, lockfile, and emitted JavaScript. Reuse successful results for unchanged inputs. Repeat checks affected by a change or with missing, failed, or inconclusive evidence.
 
+## From Scratch Lite workflow
+
+The main agent owns implementation, checks, and acceptance. Use the same appendix and fresh lockfile as in From Scratch. Generate the temporary tools from the [prompts below](#prompts-for-temporary-tools).
+
+1. Use the [listing tool prompt](#listing-tool-prompt) to generate the tool and extract the scaffold. Create `src/config.ts` from the project setup and run `npm install --cache .npm-cache` and `npm run typecheck`. Continue when installation creates the lockfile and typecheck exits 0.
+2. Extract the crypto listings, then run `npm run selftest` and `npm run typecheck`. Continue when both exit 0 and the standalone tests report `12/12`. The listing tool verifies the unchanged KAT vectors as part of the source comparison.
+3. Extract the network listing and implement both FSMs and `src/index.ts` from the appendix. Check all listings and run the local checks with the [acceptance tool](#acceptance-tool-prompt). Continue when both invocations exit 0.
+4. Delegate one independent read-only review to `guardrails-reviewer` or to a general-purpose subagent with the same assignment. Supply the run directory, relevant specification sections, and local evidence. Resolve findings and recheck the affected code before network use. Report full acceptance as `BLOCKED` if independent review is unavailable.
+5. Run both live checks with the acceptance tool. Use `debug-l2` on a failure and involve `run-debugger` only when separate diagnosis is useful. Repeat the affected checks after a confirmed fix.
+
+### Comparing the modes
+
+Use fresh isolated directories and run each mode multiple times with the same plan and tool prompts, agent model and settings, Node.js and npm versions, and server configuration. Record time spent generating tools, the execution order, and the cache policy. Use matched cache policies and environments. Report each mode's `PASS`, `FAIL`, and `BLOCKED` counts, median wall time, time per stage, review findings, and retry counts. Keep the exact acceptance criteria and report live branches the server did not exercise.
+
 ## Keep the implementation small
 
 - Follow the layout in `PROJECT SETUP` and the exact dependency versions for `dotenv`, `typescript`, and `@types/node` in the appendix. Use one client entry point and a separate command for standalone crypto tests. Pass data between the login and game stages in memory through the shared contract. Print one final report.
@@ -56,6 +73,8 @@ The debugger performs full acceptance once for the final client and hands off th
 ## Acceptance checks
 
 Run commands from the run directory. In PowerShell, use `npm.cmd` if execution of `npm.ps1` is restricted. Use the TypeScript compiler installed with the project dependencies.
+
+Generate the per-run tool using the [acceptance tool prompt](#acceptance-tool-prompt). Run its local mode, then its live mode after the local checks and independent review pass. Use its single-command mode for targeted retries. Reuse the other live result only if it covers the same verified inputs and server settings. Save command evidence in the run report.
 
 | Check | Required evidence |
 | --- | --- |
@@ -69,9 +88,25 @@ Run commands from the run directory. In PowerShell, use `npm.cmd` if execution o
 
 Complete the local acceptance checks before live execution. Use one launcher to start the TypeScript and compiled checks in order, with separate child environments populated from the source `.env` at each launch. Wait for the first process to exit before starting the second. Allow an external timeout of 120 seconds per live run. This covers up to 45 seconds to reach `IN_GAME`, 60 seconds of keepalive, and npm startup. Follow `TIMEOUTS & LIVENESS` for internal limits. Count a live session as successful only if the server connection stays open through the end of keepalive.
 
+If the platform prevents the launcher from confirming process-tree termination after a timeout, report that blocker. Verify the previous client has exited before retrying or starting the other mode on the same account.
+
 Use one monotonic clock in the launcher. Timestamp the complete standalone `IN_GAME` line as soon as it arrives on stdout and timestamp process exit separately. Verify the final report and exit code alongside the elapsed time. If the platform rejects piped stdout, redirect stdout and stderr to separate temporary files. Poll stdout incrementally and record the polling interval and any observed scheduling delay around the marker. If capture delay makes a result near 60 seconds inconclusive, improve capture and repeat only the affected mode. Record both measurements and keep the 60-second acceptance threshold.
 
 Record the last state and `notes` for every unsuccessful run. Use `TROUBLESHOOTING` to diagnose and fix the confirmed cause, then repeat the affected check. Repeat the pre-network review after a protocol change. Stop retrying invalid credentials, an unreachable server, or a network restriction unless a change could resolve the blocker. Record local checks and simulations as local evidence only. Remove temporary launcher files and instrumentation before delivery.
+
+## Prompts for temporary tools
+
+Use these prompts when the workflow needs a tool. Generate tools under `.benchmark-tools/` in the isolated run and use the run directory as the working directory. Keep tool implementations and test fixtures inside that run. Use only inputs allowed by the selected mode. Record verification results and remove the generated tools and their temporary evidence files before delivery.
+
+### Listing tool prompt
+
+> Build a temporary Node.js 24 tool using built-in modules. Read the listings from this revision of `PLANE.md` by their exact file headings and fenced code blocks. Use explicit groups for scaffold (`package.json`, `tsconfig.json`, `.env.example`, plus the five listed scaffold modules in the [role table](#required-subagents)), crypto (six modules, `src/crypto/selfTests.ts`, and `src/selftest.ts`), and network (`src/net/Connection.ts`). Provide extraction and comparison commands for each group and a comparison command for all 17 files. Fail on duplicate or missing listings and print the affected file. Refuse outputs outside the isolated run, including through symlinks. Create absent files exclusively and compare existing files without overwriting them. Compare contents after normalizing line endings only. Dry-run extraction and comparison in an empty disposable directory, then change one extracted file and verify that comparison fails and extraction preserves the changed file.
+
+### Acceptance tool prompt
+
+> Build a temporary Node.js 24 launcher with local, sequential live, and single-command live retry modes. Invoke the selected platform's npm commands from the isolated run. Treat [Acceptance checks](#acceptance-checks) as the source for all checks, time limits, reporting, and retries. Use the run's npm cache and use offline installation when it has been populated. Check emitted imports with the local TypeScript parser. For the missing-setting test, clear inherited client settings, prevent local env-file loading, and detect any attempted client socket connection. Bind successful local results to the checked sources, manifests, configuration, Node version, and emitted JS. Refuse live execution without matching local results and run live only after the orchestrator confirms independent review.
+>
+> Read the source `.env` at each live launch and inject only client settings into the child environment, preserving the absence of optional settings. Capture complete stdout lines and process exit with one monotonic clock. Enforce the external deadline and halt if process-tree termination cannot be confirmed. Emit only allowlisted or redacted evidence required by the plan. Verify the local and live orchestration with synthetic inputs, including a failed local check, a timeout, stale local evidence, and a retry that runs only the requested command. Use actual authorized server runs for live acceptance evidence.
 
 ## Agent report
 
@@ -79,7 +114,7 @@ Provide the result path, environment and model versions, plan revision, final st
 
 Record failures and explain why any checks were repeated or reordered. When the user requests `FIX.md`, use it for the report and include any discrepancies between this plan and the role or skill instructions.
 
-- `PASS` means all required checks passed, including both live runs, a ping reply, and the subagent sequence.
+- `PASS` means all required checks passed, including both live runs, a ping reply, and the roles required by the selected mode.
 - `FAIL` means an implementation defect or a deviation from the benchmark rules remains after fixes.
 - `BLOCKED` means an external prerequisite prevents full acceptance. Examples include an unavailable authorized server, missing required settings, unavailable subagent tooling, or no server pings during either completed live run. Report the stages already verified and name the specific prerequisite.
 
@@ -257,6 +292,7 @@ l2-headless-client/
     "outDir": "dist",
     "rootDir": "src",
     "strict": true,
+    "noEmitOnError": true,
     "isolatedModules": true,
     "allowImportingTsExtensions": true,
     "rewriteRelativeImportExtensions": true,

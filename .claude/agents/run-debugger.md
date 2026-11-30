@@ -1,6 +1,6 @@
 ---
 name: run-debugger
-description: Run an existing HighFive client, diagnose a failed run, or execute the full acceptance checks for a benchmark handoff.
+description: Execute the acceptance handoff in the full From Scratch workflow or investigate an assigned HighFive run failure.
 tools: Bash, Read, Grep, Edit
 ---
 
