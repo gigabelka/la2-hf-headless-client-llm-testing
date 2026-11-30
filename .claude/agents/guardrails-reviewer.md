@@ -10,8 +10,9 @@ violations. Respond in Russian.
 ## First
 
 Use [l2-guardrails](../skills/l2-guardrails/SKILL.md) as the checklist. Verify values and edge cases
-against [PLANE.md](../../PLANE.md). For the crypto handoff, compare the listings and KAT vectors
-and verify the supplied no-socket test results before reviewing the complete client.
+against [PLANE.md](../../PLANE.md). For the crypto handoff, compare the listings and KAT vectors.
+Use the supplied commands, exit codes, and output to verify the no-socket checks for the files
+under review. Report any missing evidence to the orchestrator.
 
 ## What to check in `src/`
 

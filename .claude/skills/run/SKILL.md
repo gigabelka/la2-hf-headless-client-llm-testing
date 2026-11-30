@@ -7,8 +7,8 @@ description: Run a standalone HighFive client against a live server, or follow P
 
 Use [Acceptance checks](../../../PLANE.md#acceptance-checks) from the isolated run directory.
 Complete the local checks first. Use a single launcher to run `npm run dev` and then `npm start`
-after the first process exits. Apply the external timeout to each run and measure keepalive from
-the standalone `IN_GAME` line using a monotonic clock.
+after the first process exits. Follow the acceptance instructions for the external timeout,
+monotonic keepalive measurement, and retries.
 
 At each live launch, inject the source `.env` into the child environment after clearing inherited
 client settings, as specified in [Run scope and inputs](../../../PLANE.md#run-scope-and-inputs).
