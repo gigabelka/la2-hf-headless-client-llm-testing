@@ -8,6 +8,8 @@ Follow the [plan](../../../PLANE.md) for benchmark scope, build order, and proto
 
 Before scaffolding, create the isolated run directory specified in
 [Run scope and inputs](../../../PLANE.md#run-scope-and-inputs). Create files and run commands there.
+Follow [Prepare and verify the scaffold](../../../PLANE.md#prepare-and-verify-the-scaffold)
+for listing verification, npm cache placement, and installation retries.
 
 ## Build order
 
@@ -51,9 +53,9 @@ checkable before `index.ts` exists.
 ### 4. Gate 1 — crypto green before any socket
 
 This is the **tightest feedback loop** in the build: crypto self-tests run without a network, in milliseconds.
-Run them with **`npm run selftest`** (`src/selftest.ts` from step 3 — `index.ts` does not exist yet
-and is not needed; `npm run dev` would open sockets). A green gate prints `self-tests: 12/12`; the
-run reaches `14/14` only later, once the two socket-phase `check(...)` calls have fired.
+Run them with **`npm run selftest`**, which uses the standalone entry point from step 3.
+A green gate prints `self-tests: 12/12`. The live run reaches `14/14` after the two
+socket-phase `check(...)` calls.
 **Done when** `npm run typecheck` exits 0 and all 12 checks pass. If a KAT fails, compare the code
 and inputs with the listings and preserve the expected hex.
 
@@ -80,8 +82,9 @@ and `ggSkipped`. Resolve the host override and port fallback per the plan.
 Write `game/GameClient.ts` (game opcodes are already in `game/Opcodes.ts` from step 2):
 `WAIT_CRYPT_INIT → WAIT_CHAR_LIST → WAIT_CHAR_SELECTED → WAIT_USER_INFO → IN_GAME`, including
 `RequestKeyMapping` + `EnterWorld` (each sent at most once), ping replies, and the 60s keepalive.
-`runGame` takes `GameInput` and returns `Promise<Artifacts>` from `src/types.ts` — match
-`MODULE CONTRACTS` exactly; `game/` must not import from `login/`.
+Use the full [`runGame` signature](../../../PLANE.md#module-contracts), including `cfg`,
+`input`, the shared `statePath`, the watchdog `signal` and the `onInGame` callback.
+Resolve with `Artifacts` and keep the login and game implementations separate.
 Every wait is bounded and every exit path settles the promise once (`l2-guardrails` → Timeouts).
 **Done when** the enter-world and keepalive rules in `l2-guardrails` → Game FSM / Keepalive are satisfied.
 
@@ -90,7 +93,8 @@ Every wait is bounded and every exit path settles the promise once (`l2-guardrai
 Write `index.ts` as a single straight-line `main()`: config → self-tests → `runLogin` → `runGame` → one final
 `report()`. Run both stages from the same entry point and print a single report. The `statePath` array
 is owned by `index.ts` and shared into both stages so the report shows one `IDLE → … → IN_GAME` sequence.
-`index.ts` owns the watchdog to `IN_GAME` and passes `notes` to `report(...)` on failure.
+`index.ts` owns the watchdog, passes its signal to both stages, and clears it in `onInGame`.
+On failure it passes `notes` to `report(...)`.
 **Done when** the flow emits one final report and `npm run typecheck` and `npm run build` both pass.
 
 ### 9. Gate 2 — accept the benchmark run

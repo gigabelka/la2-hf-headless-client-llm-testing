@@ -33,24 +33,17 @@ and verify the supplied no-socket test results before reviewing the complete cli
 - **Flow/config:** verify one linear `index.ts`, a read-only source `.env`, and errors for missing
   required or invalid settings. `L2_GAME_IP` is optional and overrides the selected record's host.
   Check the PASS artifact keys and confirm the report omits credentials and session IDs.
-- **Timeouts:** verify the 10 s connect limits, refresh of the 15 s inactivity timer on every parsed
-  frame, and the 3 s/non-`GGAuth` fallback. The 45 s watchdog aborts the active stage unless cleared
-  at `IN_GAME`. Verify failure on disconnect during the 60 s keepalive. Every stage settles once and
-  cleans up its socket, timers, and abort listener.
+- **Timeouts:** use the [Timeouts checklist](../skills/l2-guardrails/SKILL.md#timeouts). Check that
+  parsed frames refresh inactivity in ordinary `WAIT_*` states, `WAIT_GG_AUTH` has its own fallback,
+  and `IN_GAME` clears the watchdog and starts the fixed keepalive. A disconnect during keepalive
+  fails the run. Verify that each stage settles once and cleans up its socket, timers, and abort listener.
 - **TypeScript / build** (`l2-guardrails` → TypeScript / build): `"type": "module"` **and** an
   explicit `.ts` extension on every relative import; no `enum`, no `namespace`, no constructor
   parameter-properties; `OPCODES` is a `const … as const` object; `noUncheckedIndexedAccess` stays
   off and the verbatim crypto non-null assertions stay as written.
-- **Self-tests:** gate 1 is **12 crypto checks** before socket access.
-  `runLoginCryptoSelfTests()`: `blowfish` round-trip + KAT,
-  `logincrypt` round-trip + KAT, `decryptinit KAT`. `runGameCryptoSelfTests()`: `game-xor` round-trip
-  + KAT for the 1st **and** the 2nd packet, the 20-byte static-tail vector (the only one that reaches
-  `key[8..15]`), and disabled-passthrough. A missing KAT — or an expected hex that differs from
-  PLANE.md `### src/crypto/selfTests.ts` — is itself a violation, and the most important one here:
-  a round-trip stays green under any symmetric transcription error. Exactly two `check(...)` calls legitimately run
-  **during** the socket phase — `modulus is 128 bytes` and `charCount >= 1`. They are required by
-  PLANE.md and feed the same `self-tests: X/Y` counter — do **not** flag them as "self-test after
-  socket" violations. There is no third mandated runtime check.
+- **Self-tests:** apply the [Self-tests checklist](../skills/l2-guardrails/SKILL.md#self-tests).
+  Compare all 12 checks and their KAT vectors to the verbatim listing. Confirm that the two
+  runtime checks for modulus length and character count feed the same report counter.
 - **Module separation:** `login/` and `game/` must not import types or logic from each other, and
   shared types come only from `src/types.ts`. `login/LoginClient.ts` importing `OPCODES` from
   `game/Opcodes.ts` is the one allowed exception (PLANE.md keeps the whole opcode map there) — do

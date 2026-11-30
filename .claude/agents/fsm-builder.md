@@ -56,9 +56,9 @@ from `debug/DebugTools`. If one of them is missing, report that back instead of 
   body → `new PacketReader(plain)` → `readUInt8()` is the opcode, and every offset in
   `## PROTOCOL REFERENCE` counts from that byte. Send = `PacketWriter` body → `encrypt` →
   `conn.send(enc)`. The 2-byte length is never encrypted and `send()` writes it itself.
-- Follow `TIMEOUTS & LIVENESS`. Reset the 15 s inactivity timer after every parsed frame, including
-  ignored packets and pings. Follow the 3 s `WAIT_GG_AUTH` rule, clear the watchdog at `IN_GAME`,
-  and fail on a disconnect before keepalive completes. Settle each stage once and clean up its
+- Apply [Timeouts & liveness](../../PLANE.md#timeouts--liveness). Refresh inactivity in the
+  ordinary `WAIT_*` states, apply the 3 s `WAIT_GG_AUTH` fallback, and keep the fixed deadline
+  after `IN_GAME`. Wire `onInGame` to clear the watchdog. Settle each stage once and clean up its
   socket, timers, and abort listener on every exit.
 
 ## Done criterion

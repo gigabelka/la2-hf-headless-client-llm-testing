@@ -1,41 +1,28 @@
 ---
 name: run
-description: Run the headless L2 client end-to-end (npm run dev) and parse the single === REPORT === block. Use when the client needs to be run or verified against a live server.
+description: Run a standalone HighFive client against a live server, or follow PLANE.md for full benchmark acceptance.
 ---
 
-Run the L2 client and report the result. This repo is **Windows/PowerShell-first**.
+## Benchmark acceptance
 
-For benchmark acceptance, use [Acceptance checks](../../../PLANE.md#acceptance-checks) and
-[Run scope and inputs](../../../PLANE.md#run-scope-and-inputs). The steps below describe a single client run.
+Use [Acceptance checks](../../../PLANE.md#acceptance-checks) from the isolated run directory.
+Complete the local checks first. Use a single launcher to run `npm run dev` and then `npm start`
+after the first process exits. Apply the external timeout to each run and measure keepalive from
+the standalone `IN_GAME` line using a monotonic clock.
 
-## Process
+At each live launch, inject the source `.env` into the child environment after clearing inherited
+client settings, as specified in [Run scope and inputs](../../../PLANE.md#run-scope-and-inputs).
+Use the [benchmark report criteria](../../../PLANE.md#agent-report) after both commands finish.
 
-### 1. Preconditions
-- Use the selected client directory with `package.json`, `src/`, and installed dependencies.
-  If the client is absent, report that prerequisite. Use `build-l2` when the user asks for a build.
-- `.env` holds real credentials (never overwrite it).
-- Confirm `npm run typecheck` exits 0 before live execution.
+## Standalone run
 
-### 2. Run
-```powershell
-npm run dev
-```
-The whole flow runs in one pass (config → crypto self-tests → login → enter world → IN_GAME →
-60s keepalive). Allow the external timeout from [Acceptance checks](../../../PLANE.md#acceptance-checks).
-If the client fails to reach `IN_GAME` within its internal watchdog, check `notes` and use `debug-l2`.
-
-### 3. Parse the report
-Locate the single `=== REPORT ===` block in stdout and read:
-- `status:` — `PASS` or `FAIL`
-- `self-tests: <passed>/<total>`
-- `state-path:` — the FSM path reached (`IDLE → … → IN_GAME` on success)
-- `artifacts:` — record `pingsAnswered` when present. Zero replies leaves ping handling unverified.
-- `notes:` — the first failing assertion or error, with sensitive data redacted
-
-A successful client run reaches `IN_GAME`, keeps the connection open for at least 60 seconds,
-prints one report with `status: PASS`, and exits with code `0`.
-
-### 4. Report back
-State the client status, self-test count, and number of pings answered. On FAIL, include the
-redacted notes and the last state reached.
-On FAIL, hand off to the `debug-l2` skill with the observed symptom.
+1. Use the selected client directory with `package.json`, `src/`, and installed dependencies.
+   For a build request, use `build-l2`. Treat the client's `.env` as read-only.
+2. Confirm that `npm run typecheck` exits 0 and that `npm run selftest` exits 0 with
+   `self-tests: 12/12`.
+3. Run `npm run dev` with the external timeout from the acceptance checks. In PowerShell, use
+   `npm.cmd` if execution of `npm.ps1` is restricted.
+4. Check the exit code and the single `=== REPORT ===` block. Record the state path, test count,
+   keepalive duration, `pingsAnswered` when present, and redacted `notes`. A successful run reaches
+   `IN_GAME`, stays connected for at least 60 seconds, reports `PASS` with `14/14`, and exits 0.
+   On failure, give `debug-l2` the last state and the observed symptom.

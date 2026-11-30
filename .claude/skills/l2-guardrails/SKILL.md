@@ -31,10 +31,11 @@ use the plan when a rule needs clarification. For build order, use `build-l2`.
 - Any body handed to Blowfish must be a multiple of 8. On an invalid length, fail with
   that length in `notes` instead of letting `blowfishDecrypt` throw.
 
-## Timeouts (PLANE.md → TIMEOUTS & LIVENESS)
-- Allow 10 s per TCP connect and reset the 15 s inactivity timer on every successfully parsed frame,
-  including ignored packets and pings. The 45 s watchdog ends at `IN_GAME`. A disconnect before
-  the subsequent 60 s keepalive completes fails the run.
+## Timeouts
+- Allow 10 s per TCP connect. In each `WAIT_*` state except `WAIT_GG_AUTH`, reset the 15 s inactivity
+  timer on every successfully parsed frame, including ignored packets and pings.
+- Clear the 45 s watchdog at `IN_GAME` and start the fixed 60 s keepalive. Incoming frames leave
+  that deadline unchanged. A disconnect before the keepalive ends fails the run.
 - `WAIT_GG_AUTH` is the exception: silence is the normal answer from a server without GameGuard.
   After 3 s of silence or on any other opcode, set `ggSkipped = true` and `ggResponse = 0`.
   Send `RequestAuthLogin`, then redispatch any triggering packet in `WAIT_LOGIN_OK`.
@@ -50,12 +51,6 @@ use the plan when a rule needs clarification. For build order, use `build-l2`.
 - Copy Blowfish / NewCrypt / ScrambledRsaKey / RsaCrypt / LoginCrypt / GameCrypt **verbatim**. Blowfish is
   ECB, no padding, 8-byte blocks, pure TS (no `node:crypto`); RsaCrypt is the exception and uses `node:crypto`
   for RSA. `GameCrypt.ts` lives at `src/crypto/GameCrypt.ts`.
-- Require all 12 standalone crypto checks **before any socket I/O**. On a KAT failure, compare
-  the listing and inputs while preserving the expected hex.
-  - `runLoginCryptoSelfTests()`: Blowfish round-trip + KAT, LoginCrypt round-trip + KAT,
-    `decryptInit` KAT.
-  - `runGameCryptoSelfTests()`: GameCrypt round-trip + KAT for the 1st and 2nd packet, the 20-byte
-    static-tail vector (the only one that touches `key[8..15]`), and disabled-passthrough.
 - RSA: unscramble the 128-byte modulus first, `RSA_NO_PADDING`, 128-byte plaintext with login at
   `0x5E`, password at `0x6E` (ASCII).
 - Outgoing login packets after the session key: pad to 4, append 8 zero bytes, pad to 8, write the XOR
@@ -142,8 +137,10 @@ use the plan when a rule needs clarification. For build order, use `build-l2`.
 ## Self-tests
 - The crypto suites live in `crypto/selfTests.ts`. `debug/DebugTools.ts` provides counters, state
   logging, and reporting, and depends only on `types.ts`.
-- Run crypto self-tests **before any socket I/O**. A failing check — round-trip or KAT — stops the
-  run and prints the report; never open sockets with broken crypto.
+- Require all 12 checks from the [verbatim listing](../../../PLANE.md#srccryptoselfteststs-crypto-self-tests--copy-verbatim)
+  before any socket I/O. Login covers five checks. GameCrypt covers a round-trip and a KAT for
+  each of the first packet, second packet, and 20-byte static-tail vector, plus disabled passthrough.
+  On failure, stop and report the result. Compare the listing and inputs while preserving the expected hex.
 - The "before any socket" rule applies to the **crypto** self-tests only. PLANE.md also mandates
   exactly two runtime `check(...)` calls that fire **during** the socket phase —
   `modulus is 128 bytes` (once the modulus is unscrambled) and `charCount >= 1` (after
