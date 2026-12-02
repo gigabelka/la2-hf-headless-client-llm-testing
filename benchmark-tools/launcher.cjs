@@ -45,7 +45,9 @@ function writeJson(file, value) {
 }
 
 function readJson(file) {
-  return JSON.parse(readText(file));
+  const text = readText(file);
+  if (text.charCodeAt(0) === 0xFEFF) throw new Error(`${path.basename(file)} must be UTF-8 without BOM`);
+  return JSON.parse(text);
 }
 
 function normalizeLineEndings(text) {
@@ -680,9 +682,12 @@ function gate(run, options = {}) {
   return localValue;
 }
 
-function liveCommands(mode, command) {
-  if ((mode === 'dev' && !command) || (mode === 'one' && command === 'dev')) return ['dev'];
-  throw new Error('live requires --mode dev, or --mode one --command dev');
+function liveTarget(mode, command) {
+  if (mode === 'dist' && !command) return { name: 'dist', executable: process.execPath, args: ['dist/index.js'] };
+  if ((mode === 'dev' && !command) || (mode === 'one' && command === 'dev')) {
+    return { name: 'dev', executable: NPM, args: ['run', 'dev'] };
+  }
+  throw new Error('live requires --mode dist, --mode dev, or --mode one --command dev');
 }
 
 async function runUntilInGame(command, args, options = {}) {
@@ -718,7 +723,7 @@ function lineSplitter(onLine) {
   };
 }
 
-function liveHistory(previous, settingsHash) {
+function liveHistory(previous, settingsHash, target) {
   if (!previous) return [];
   if (previous.status === 'PASS') throw new Error('live: this run already reached IN_GAME');
   if (previous.schema !== EVIDENCE_SCHEMA || !Array.isArray(previous.runs) || previous.runs.length === 0) {
@@ -730,6 +735,10 @@ function liveHistory(previous, settingsHash) {
   if (previous.serverSettingsHash !== settingsHash) {
     throw new Error('live: settings differ from the prior live attempt; use a new run directory');
   }
+  if (previous.commands?.length !== 1 || previous.commands[0] !== target ||
+      previous.runs.some((entry) => entry.command !== target)) {
+    throw new Error('live: launch target differs from the prior attempt; use a new run directory');
+  }
   return previous.runs;
 }
 
@@ -737,15 +746,15 @@ async function live(run, options) {
   const runRoot = path.resolve(run);
   const repoRoot = options.repo ? path.resolve(options.repo) : findRepoRoot(runRoot);
   const accepted = gate(runRoot, { repo: repoRoot });
-  const commands = liveCommands(options.mode || 'dev', options.command);
+  const target = liveTarget(options.mode ?? 'dist', options.command);
   if (fs.existsSync(path.join(runRoot, '.env'))) throw new Error('live: unexpected .env in run directory');
   const settings = readLiveEnv(repoRoot);
   const settingsHash = serverSettingsHash(settings);
   const evidence = evidenceDir(runRoot);
   fs.mkdirSync(evidence, { recursive: true });
   const livePath = path.join(evidence, 'live.json');
-  const history = liveHistory(fs.existsSync(livePath) ? readJson(livePath) : null, settingsHash);
-  const outcome = await runUntilInGame(NPM, ['run', 'dev'], {
+  const history = liveHistory(fs.existsSync(livePath) ? readJson(livePath) : null, settingsHash, target.name);
+  const outcome = await runUntilInGame(target.executable, target.args, {
     cwd: runRoot, env: childEnv(settings), timeoutMs: LIVE_TIMEOUT_MS,
   });
   const { result, inGameObserved } = outcome;
@@ -759,7 +768,8 @@ async function live(run, options) {
   const entry = {
     attempt: history.length + 1, fingerprint: accepted.fingerprint,
     toolsRevision: accepted.toolsRevision, toolsHash: accepted.toolsHash,
-    command: 'dev', exitCode: result.code, elapsedMs: outcome.elapsedMs,
+    command: target.name, invocation: { executable: target.executable, args: target.args },
+    exitCode: result.code, elapsedMs: outcome.elapsedMs,
     entryElapsedMs: outcome.entryElapsedMs, timedOut: result.timedOut,
     cleanup: result.cleanup, inGameObserved, stoppedOnEntry: result.stoppedOnOutput,
     captureMethod: 'complete standalone stdout line', stateTransitions: statePath,
@@ -767,9 +777,9 @@ async function live(run, options) {
     result: problems.length === 0 ? 'ok' : 'fail',
   };
   const status = entry.result === 'ok' ? 'PASS' : 'FAIL';
-  writeJson(path.join(evidence, `live-dev-${entry.attempt}.json`), entry);
+  writeJson(path.join(evidence, `live-${target.name}-${entry.attempt}.json`), entry);
   writeJson(livePath, {
-    schema: EVIDENCE_SCHEMA, status, commands, fingerprint: accepted.fingerprint,
+    schema: EVIDENCE_SCHEMA, status, commands: [target.name], fingerprint: accepted.fingerprint,
     toolsRevision: accepted.toolsRevision, toolsHash: accepted.toolsHash,
     serverSettingsHash: settingsHash, runs: [...history, entry],
   });
@@ -818,10 +828,13 @@ async function selftest() {
   expect(!missingReport.notesPresent, 'missing notes field must be distinguishable');
   expect(parseReport('=== REPORT ===\nstatus: FAIL\nnotes: L2_LOGIN_IP is missing\n').notesEmpty === false, 'non-empty notes');
 
-  expect(JSON.stringify(liveCommands('one', 'dev')) === JSON.stringify(['dev']), 'single-command dev');
-  expect(JSON.stringify(liveCommands('dev')) === JSON.stringify(['dev']), 'dev mode');
+  expect(liveTarget('one', 'dev').name === 'dev', 'single-command dev');
+  expect(liveTarget('dev').name === 'dev', 'dev mode');
+  const distTarget = liveTarget('dist');
+  expect(distTarget.name === 'dist' && distTarget.executable === process.execPath &&
+    JSON.stringify(distTarget.args) === JSON.stringify(['dist/index.js']), 'compiled entry runs directly under Node');
   let unsupportedLiveCommand = false;
-  try { liveCommands('one', 'start'); } catch { unsupportedLiveCommand = true; }
+  try { liveTarget('one', 'start'); } catch { unsupportedLiveCommand = true; }
   expect(unsupportedLiveCommand, 'unsupported live command');
 
   // Entry detection is checked on text only: the server-only policy forbids a synthetic client.
@@ -876,17 +889,19 @@ async function selftest() {
 
   const settingsHash = serverSettingsHash(baseSettings);
   const previous = { schema: EVIDENCE_SCHEMA, status: 'FAIL', serverSettingsHash: settingsHash,
-    runs: [{ inGameObserved: false, cleanup: { cleaned: true } }] };
-  expect(liveHistory(null, settingsHash).length === 0, 'first attempt starts with no history');
-  expect(liveHistory(previous, settingsHash) === previous.runs, 'same series retains prior evidence');
+    commands: ['dist'], runs: [{ command: 'dist', inGameObserved: false, cleanup: { cleaned: true } }] };
+  expect(liveHistory(null, settingsHash, 'dist').length === 0, 'first attempt starts with no history');
+  expect(liveHistory(previous, settingsHash, 'dist') === previous.runs, 'same series retains prior evidence');
   for (const [prior, hash, message] of [
     [previous, 'changed', 'settings differ'],
+    [{ ...previous, commands: ['dev'], runs: [{ ...previous.runs[0], command: 'dev' }] },
+      settingsHash, 'launch target differs'],
     [{ ...previous, status: 'PASS' }, settingsHash, 'already reached'],
     [{ ...previous, runs: [{ cleanup: { cleaned: false } }] }, settingsHash, 'cleanup unconfirmed'],
     [{ ...previous, runs: [{ inGameObserved: true, cleanup: { cleaned: true } }] }, settingsHash, 'prior entry observed'],
   ]) {
     let blocked = false;
-    try { liveHistory(prior, hash); } catch (error) { blocked = error.message.includes(message); }
+    try { liveHistory(prior, hash, 'dist'); } catch (error) { blocked = error.message.includes(message); }
     expect(blocked, `live history must block: ${message}`);
   }
 
@@ -940,8 +955,15 @@ async function selftest() {
       expect(gateRejects('review tools do not match'), 'stale review tools must fail gate');
       writeJson(reviewFile, { ...review, fingerprint: { ...client, sources: 'wrong' } });
       expect(gateRejects('review fingerprint does not match'), 'stale review fingerprint must fail gate');
+      fs.writeFileSync(reviewFile, '﻿' + JSON.stringify(review), 'utf8');
+      expect(gateRejects('review.json must be UTF-8 without BOM'), 'BOM must fail gate with a clear diagnostic');
       writeJson(reviewFile, review);
       expect(verifyGateEvidence(gateDir, gateDir).status === 'PASS', 'matching offline evidence passes gate validation');
+      const distFile = path.join(gateDir, 'dist', 'index.js');
+      const originalDist = fs.readFileSync(distFile);
+      fs.appendFileSync(distFile, '\n// changed');
+      expect(gateRejects('dist changed'), 'changed build must fail gate');
+      fs.writeFileSync(distFile, originalDist);
       fs.writeFileSync(sourceFile, '// changed');
       expect(gateRejects('sources changed'), 'changed sources must fail gate');
       fs.writeFileSync(repoVersion, 'newer-revision');
@@ -984,7 +1006,7 @@ function parseArgs(argv) {
 async function main() {
   const { command, positional, options } = parseArgs(process.argv.slice(2));
   if (!command) {
-    console.error('usage: launcher.cjs selftest | prepare <run> [--cache cold-online|seeded-offline] [--repo <repo>] | local <run> [--repo <repo>] | gate <run> [--repo <repo>] | live <run> --mode dev|one [--command dev] [--repo <repo>] | fingerprint <run> [--repo <repo>]');
+    console.error('usage: launcher.cjs selftest | prepare <run> [--cache cold-online|seeded-offline] [--repo <repo>] | local <run> [--repo <repo>] | gate <run> [--repo <repo>] | live <run> [--mode dist|dev|one] [--command dev] [--repo <repo>] | fingerprint <run> [--repo <repo>]');
     process.exitCode = 2;
     return;
   }

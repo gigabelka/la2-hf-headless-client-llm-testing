@@ -47,7 +47,9 @@ series. Use the current `plan-revision` from [PLANE.md](../../PLANE.md#series-ke
 ## Execution environment
 
 On Windows, `launcher: spawn EPERM` can indicate a restriction on child-process creation or piped
-stdio. This may surface in `prepare`, `local`, `gate` (including its active-client check), or
+stdio. Sandbox `Access denied` from OS or process queries is also an environment restriction,
+not a client defect; never treat failed process inspection as proof that no client is running.
+This may surface in `prepare`, `local`, `gate` (including its active-client check), or
 `live`. Record the failed command and output. If the restriction is confirmed and the process
 state is known, retry the same command once through the platform's explicit, one-shot approval
 flow, with a specific justification. Do not retry around an approval denial, change the copied

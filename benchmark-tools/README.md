@@ -26,6 +26,7 @@ node launcher.cjs selftest
 node launcher.cjs prepare <run-dir> --cache cold-online|seeded-offline
 node launcher.cjs local <run-dir>
 node launcher.cjs gate <run-dir>
+node launcher.cjs live <run-dir> --mode dist
 node launcher.cjs live <run-dir> --mode dev
 node launcher.cjs live <run-dir> --mode one --command dev
 node launcher.cjs fingerprint <run-dir>
@@ -34,7 +35,9 @@ node import-check.mjs <run-dir>
 node seed-cache.cjs ensure <repo-root>
 ```
 
-Any other live combination is rejected; both accepted forms run `npm run dev`.
+`dist` (the default) runs `dist/index.js` directly with the current Node executable. It is
+required for new-client acceptance. The two explicit dev forms run `npm run dev` for compatible
+existing-client workflows only. Retries must keep the original launch target.
 
 No synthetic scenario tool ships with this harness. Versions before `6.0.0` contained a synthetic
 dispatch driver, a socket shim, a missing-setting loader hook, and a process-tree fixture; they

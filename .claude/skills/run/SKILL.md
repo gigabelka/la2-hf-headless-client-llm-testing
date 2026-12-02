@@ -10,7 +10,8 @@ Follow the [stage order](../../../PLANE.md#stage-order), then the
 [review](../../../docs/stages/06-review.md), [live](../../../docs/stages/07-live.md), and
 [report](../../../docs/stages/08-report.md) stages. For the full role sequence, use
 [full-roles](../../../docs/stages/full-roles.md). For an existing client, use
-[existing-review](../../../docs/stages/existing-review.md). PLANE benchmark acceptance stops at
+[existing-review](../../../docs/stages/existing-review.md). For a new client, the benchmark must launch the reviewed
+`dist/index.js`, not `npm run dev`. PLANE benchmark acceptance stops at
 `IN_GAME`; `14/14`, keepalive, and ping counts are not observed and are recorded unverified.
 
 ## Persistent server session
@@ -46,6 +47,9 @@ Use the [local build workflow](../build-l2/SKILL.md#local-scaffold-or-build) for
    file read-only and pass its values only via the child environment. Launch `npm run dev` with a
    120-second external timeout. In PowerShell, use `npm.cmd` if execution of `npm.ps1` is
    restricted. After a timeout, confirm process-tree exit before retrying on the same account.
+   If monitoring a redirected log while the child is writing, stream it or open it with
+   `FileShare.ReadWrite` on Windows rather than using `ReadAllText`. A monitor error does not
+   confirm a session; verify the previous process tree has stopped before retrying.
 4. Check the exit code and the single `=== REPORT ===` block against the report format in
    [DebugTools](../../../docs/spec/listings.md). Record the state path, test count, keepalive
    duration, and redacted `notes`. A successful run reaches `IN_GAME`, stays connected for at least

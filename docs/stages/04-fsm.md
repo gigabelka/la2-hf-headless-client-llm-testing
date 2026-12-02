@@ -46,6 +46,15 @@ Only four files are authored in this stage:
 - Follow the single-report and exit ordering in [setup](../spec/setup.md), including the success
   call without a `notes` argument.
 
+- In `WAIT_USER_INFO` and `IN_GAME`, silently drop unexpected packets (including non-ping `0xFE`)
+  without spending unknown-opcode budget. Handle known pings separately.
+- Initialize the shared `statePath` to `["IDLE"]` and append every state actually entered via the
+  guarded transition path. Watchdog `notes` must identify the last entered state.
+- On client `PASS`, include the required artifacts in order: `gameHost`, `gamePort`, `serverId`,
+  `charCount`, `ggSkipped`, `encryptionFlag`, `pingsAnswered`.
+- Check every login body length after removing the frame prefix, before decryption: it must be
+  divisible by 8 in all login states, not just `WAIT_INIT`. Include the offending length in `notes`.
+
 ## Checks
 
 ```sh

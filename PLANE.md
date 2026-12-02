@@ -39,7 +39,7 @@ planRevision + toolPolicy + toolsRevision + cachePolicy
 + Node.js + npm + OS + model + serverSettingsHash
 ```
 
-The current `plan-revision` is `9`. Record it as `plan-revision: 9`. `tools-revision` is the value
+The current `plan-revision` is `10`. Record it as `plan-revision: 10`. `tools-revision` is the value
 of `benchmark-tools/VERSION` copied into the run. The retained specification snapshot under
 `docs/spec/` originates from plan revision 4 (commit `275a53b`) and is not regenerated with every
 plan revision; `PLANE.md` wins on any conflict.
@@ -90,7 +90,7 @@ a timed smoke check. All three use a real server; the difference is when the cli
 
 | Intent | Run mode | When the client exits |
 | --- | --- | --- |
-| Benchmark acceptance | Stage 07, `launcher.cjs live` | Immediately after a complete `IN_GAME` line |
+| Benchmark acceptance | Stage 07, `launcher.cjs live <run> --mode dist` for new clients | Immediately after a complete `IN_GAME` line |
 | Timed smoke check | Standalone, `npm run dev` | After the 60-second keepalive window |
 | Log in and stay online | Standalone, `npm run dev -- --stay-online` | On explicit stop, server disconnect, or fatal error |
 
@@ -121,7 +121,7 @@ another mode. Follow the [run workflow](.claude/skills/run/SKILL.md#persistent-s
 | 04 | [Network layer, FSMs, entry point](docs/stages/04-fsm.md) | typecheck `0`, build `0` |
 | 05 | [Local acceptance](docs/stages/05-local-acceptance.md) | `evidence/local.json` is `PASS` |
 | 06 | [One independent pre-network review](docs/stages/06-review.md) | `evidence/review.json` matches the current fingerprint |
-| 07 | [Live acceptance and retries](docs/stages/07-live.md) | one live run reaches `IN_GAME` |
+| 07 | [Live acceptance and retries](docs/stages/07-live.md) | the reviewed `dist/index.js` reaches `IN_GAME` on the configured server |
 | 08 | [Report and verdict](docs/stages/08-report.md) | `RUN_REPORT.md` complete; `.env` and Git preserved |
 
 In Lite, do not launch `crypto-porter`, `fsm-builder`, or `run-debugger` as required roles. The
@@ -156,9 +156,11 @@ tool-authoring time runs from the first prompt to the verified tool. Never mix `
 
 ## Verdicts
 
-- `PASS`: all checks and handoffs required before networking passed, and one live run reached
-  `IN_GAME`. Stop the live client after entry, perform no further checks, and write the report.
-  This also applies to Existing client review when live checks are in scope. For an offline-only
+- `PASS`: all checks and handoffs required before networking passed, and the launcher ran the fingerprinted
+  `dist/index.js` on the configured server, captured a complete standalone line `IN_GAME`, and
+  confirmed process-tree cleanup. A build or dev launch alone is not full acceptance. Stop at
+  entry, perform no further checks, and write the report. Existing client review follows its
+  recorded live scope and launch command when live checks are in scope. For an offline-only
   Existing client review, `PASS` requires completion of the review and applicable local checks.
 - `FAIL`: the configured server is unreachable or does not respond, or an in-scope implementation
   defect or a deviation from the applicable workflow remains after fixes.

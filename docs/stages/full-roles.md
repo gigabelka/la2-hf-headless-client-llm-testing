@@ -19,7 +19,7 @@ launch subagents, report full acceptance as `BLOCKED` and list completed local c
 | 3 | `guardrails-reviewer` | Verify the scaffold and crypto listings and unchanged KAT vectors; return findings read-only. |
 | 4 | `fsm-builder` | After crypto checks and independent crypto review, copy `net/Connection.ts` and implement the FSMs and entry point; hand off passing typecheck and build. |
 | 5 | `guardrails-reviewer` | Review the complete client and matching local evidence before sockets; check disconnect handling, timer cleanup, reporting, and secret handling; wait for fixes and recheck. |
-| 6 | `run-debugger` | Use the assigned launcher for live acceptance after local evidence and review match the final client. On failure, coordinate the fix and required re-review with the orchestrator before retrying. |
+| 6 | `run-debugger` | Use the assigned launcher to run the reviewed `dist/index.js` for live acceptance after local evidence and review match the final client. On failure, coordinate the fix and required re-review with the orchestrator before retrying. |
 
 Run stages that edit files sequentially. The debugger and orchestrator use the test account for
 only one live client at a time. The orchestrator records which role ran, what it delivered, and how

@@ -9,8 +9,13 @@ This stage is for benchmark acceptance only. A request to log in and stay online
 
 ```sh
 node .benchmark-tools/launcher.cjs gate <run>
-node .benchmark-tools/launcher.cjs live <run> --mode dev
+node .benchmark-tools/launcher.cjs live <run> --mode dist
 ```
+
+New-client acceptance (Full, Lite, and short plan) must execute the reviewed `dist/index.js`
+directly from the run directory with the current Node executable. Do not rebuild after review
+or use `npm run dev` as a fallback. Existing-client review with live checks may use its recorded
+launch target.
 
 `gate` refuses when local evidence is not `PASS`, the review is missing, the review fingerprint
 or tools identity does not match, the fixed tools changed, the tools revision changed, or another
@@ -18,7 +23,8 @@ client is active. The gate never opens `.env`. After the gate succeeds, `live` r
 uses that snapshot for the child environment, and records its separate `serverSettingsHash` in live
 evidence. A retry in the same directory must match the prior live settings hash. The launcher
 retains the attempted runs in `evidence/live.json` and writes each
-`evidence/live-dev-<attempt>.json` separately. It refuses to retry once entry was observed or
+`evidence/live-dist-<attempt>.json` separately for compiled launches (`live-dev-<attempt>.json`
+for explicit dev launches). A run directory cannot mix targets across attempts. It refuses to retry once entry was observed or
 process-tree cleanup was not confirmed.
 
 ## Launcher verification
@@ -45,13 +51,17 @@ selected game server can be supplied by the login server. If automatic approval 
 do not bypass the rejection: complete independent work, record `BLOCKED`, identify the rejected
 action and stated reason, and request any specific confirmation required by the platform. A user
 confirmation does not itself guarantee that the platform will approve a subsequent execution.
+On Windows, classify confirmed `spawn EPERM` or process-inspection denial under sandbox as an
+environment restriction. Follow the [one-shot approval rule](00-run-scope.md#execution-environment);
+never skip the active-client check or retry when the prior process state is unknown.
 
 ## Live acceptance
 
 After the gate, start one live client with settings from the source `.env` and capture stdout by
-complete lines. A standalone `IN_GAME` line confirms entry. Immediately stop the client and its
+complete lines. A complete standalone stdout line `IN_GAME` confirms entry. Immediately stop the client and its
 process tree, preserve the entry evidence and existing local/review evidence, and write the report.
-Process cleanup is required to stop the client; it is not another acceptance check. Do not start a
+The launcher must confirm cleanup before accepting the entry evidence. A final client report or
+a zero child exit code is not required after an intentional stop on entry. Do not start a
 second live run, wait for a keepalive interval or ping, or run further checks after entry. Record
 anything not observed as unverified, not failed. The 45-second entry watchdog remains in force.
 

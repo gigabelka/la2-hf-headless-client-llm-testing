@@ -36,7 +36,9 @@ Open detailed output if evidence is missing, stale, or contradictory.
 On the first round, apply all applicable [l2-guardrails](../../.claude/skills/l2-guardrails/SKILL.md).
 Focus manual inspection on behavior not proven by local checks: framing and decryption,
 login/game transitions and edge branches, timers/cleanup, reporting, and secret handling.
-Read the relevant specification sections, not the whole specification.
+Read the relevant specification sections, not the whole specification. Explicitly verify all four
+[stage 04 invariants](04-fsm.md#invariants) for the unknown budget (including non-ping `0xFE`),
+`statePath` and watchdog notes, ordered PASS artifacts, and block alignment in all login states.
 
 For `fixed`, inspect the startup path to confirm missing settings are rejected before socket
 creation; label the runtime case unverified. For `generated`, check the non-networked
@@ -49,7 +51,10 @@ proven by inspection. Do not request synthetic dispatch checks.
 The reviewer returns `no checklist violations` with no findings, or a non-pass verdict with
 findings in severity order (file and line, violated requirement or missing evidence). The
 **orchestrator**, not the reviewer, writes the verdict and findings verbatim to
-`evidence/review.json`. Successful fixed-tool schema-2 example:
+`evidence/review.json` as UTF-8 **without BOM** (for example with Node `fs.writeFileSync` and
+`utf8`, or .NET `UTF8Encoding(false)`). Do not use Windows PowerShell 5.1 `-Encoding utf8`
+for this file, because it adds a BOM. If only encoding was wrong, rewrite without changing the
+verdict or fingerprint and repeat the gate. Successful fixed-tool schema-2 example:
 
 ```json
 {

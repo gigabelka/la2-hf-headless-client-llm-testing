@@ -2,6 +2,9 @@
 
 Parent: [PLANE.md](../../PLANE.md). This file is subordinate to `PLANE.md`.
 
+Local `PASS` is a prerequisite, not a final verdict. The fingerprinted `dist/index.js` must
+still reach `IN_GAME` during [live acceptance](07-live.md) for a new client.
+
 Complete local acceptance before independent review and before any socket. Run the checks in this
 order from the run directory, using the TypeScript compiler installed with the project.
 

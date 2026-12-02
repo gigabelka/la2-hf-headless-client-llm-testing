@@ -17,7 +17,8 @@ Save `RUN_REPORT.md` in the run directory. Include:
 - a table with each command, elapsed time, exit code, and observed result;
 - wall-time breakdown into dependency installation, tool preparation/authoring, local checks,
   review and handoff wait, each live run, and retries; label overlapping timings;
-- for each attempted live run: state path, entry observation and capture method, and any redacted
+- for each attempted live run: actual launch command and accepted fingerprint (including `dist`),
+  state path, entry observation and capture method, confirmed cleanup, and any redacted
   notes available before entry; record `12/12` as local evidence and do not claim `14/14`, ping
   replies, or keepalive unless a standalone run observed them — label them unverified in a
   benchmark run;
@@ -32,9 +33,16 @@ Save `RUN_REPORT.md` in the run directory. Include:
 Complete and preserve `evidence/` and `RUN_REPORT.md` before cleanup. State whether `.benchmark-tools/`
 was removed for clean delivery or retained unchanged for offline inspection, per [stage 01](01-tools.md).
 
+Treat npm notices on stderr as informational unless a check actually failed. An unknown packet
+within the applicable budget is not itself a failure. No final client report is expected after a
+forced stop on entry. If not observed, mark early `UserInfo`, the reason for leaving `WAIT_GG_AUTH`,
+and `encryptionFlag` unverified. Report unavailable measurements as unavailable, not zero.
+
 ## Verdict
 
-- `PASS`: the required pre-network checks and review passed, and one live run reached `IN_GAME`.
+- `PASS`: the required pre-network checks and review passed, and the reviewed `dist/index.js`
+  reached `IN_GAME` with confirmed cleanup for a new client.
+  For existing clients with live checks, apply the recorded review scope and launch target.
   Stop the client and write the report without further checks. For an offline-only Existing client
   review, `PASS` requires completion of the review and all applicable local checks.
 - `FAIL`: the configured server is unreachable or does not respond, or an in-scope implementation
