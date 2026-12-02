@@ -8,8 +8,10 @@ Lite supports two tool policies:
 
 - `fixed` (default): copy [`benchmark-tools/`](../../benchmark-tools/README.md) verbatim to
   `<run>/.benchmark-tools/`, record `tools-revision` and `tools-hash`, and use only commands
-  compatible with the server-only policy. The present `selftest` and `local` commands run
-  synthetic scenarios and must not be used; the fixed series is `BLOCKED` until tools are adapted.
+  compatible with the server-only policy. `local` runs the
+  [local acceptance](05-local-acceptance.md) checks and `launcher.cjs selftest` exercises
+  in-process functions; neither starts a client process. A fixed tool that still runs a synthetic
+  scenario must not be used; the fixed series is `BLOCKED` until the tools are adapted.
 - `generated` (control): author and verify temporary tools from the prompts below inside the run.
   Record `tool-authoring-ms` separately.
 
@@ -33,13 +35,19 @@ The fixed tools are:
 | File | Contract |
 | --- | --- |
 | `listings.cjs` | `verify`, `extract`, `compare`, `list`, `manifest`, `selftest`. Reads the 17 listings from `docs/spec/setup.md`, `docs/spec/opcodes.md`, and `docs/spec/listings.md`. Fails on duplicate or missing headings, path escapes, symlinks, and overwrites. Normalizes only CRLF to LF. |
-| `launcher.cjs` | `selftest`, `prepare`, `local`, `gate`, `live`, `fingerprint`. One monotonic clock per stage; 120 s deadline; report parser; process detection and tree kill; allowlisted env injection; redacted evidence. |
+| `launcher.cjs` | `selftest`, `prepare`, `local`, `gate`, `live`, `fingerprint`. `selftest` runs in-process checks only; `local` runs `npm ci → typecheck → selftest → build → import-check → listing comparison` without starting a client. One monotonic clock per stage; 120 s deadline; report parser; process detection and tree kill; allowlisted env injection; redacted evidence. |
 | `import-check.mjs` | Parses `dist/**/*.js` with the TypeScript compiler API and verifies every relative module specifier resolves to an existing file. |
+| `seed-cache.cjs` | Optional. Populates `<repo>/.benchmark-cache/npm`. |
+
+The server-only policy forbids running synthetic scenarios, so `local` and `launcher.cjs selftest`
+never invoke the tools below:
+
+| File | Contract |
+| --- | --- |
 | `dispatch.mjs` | Runs the compiled client under `net-shim.mjs` with synthetic frames. Covers `GGAuth` response `0`, silence, unexpected-opcode redispatch, early `UserInfo`, both ping formats, pre-initialization plaintext, and the unknown-packet budget. |
 | `net-shim.mjs` | Replaces `node:net` with an in-memory socket and counts real connection attempts. |
 | `no-socket.mjs` | Loader hook for the missing-setting case; any real connect throws and is recorded. |
 | `tree-fixture.cjs` | Spawns a synthetic process tree and proves timeout cleanup. |
-| `seed-cache.cjs` | Optional. Populates `<repo>/.benchmark-cache/npm`. |
 
 Evidence schema (schema 1): `evidence/local.json` contains `toolPolicy`, `toolsHash`,
 `cachePolicy`, `fingerprint` (`sources`, `manifest`, `lockfile`, `dist`, `serverSettings`),

@@ -8,6 +8,10 @@ verbatim to `<run>/.benchmark-tools/`, record `tools-revision` and `tools-hash`,
 `node .benchmark-tools/launcher.cjs selftest`. Do not edit the copy inside a run. Remove it before
 delivery only after `evidence/` and `RUN_REPORT.md` are complete.
 
+The repository follows the server-only protocol verification policy in `PLANE.md`. No tool in this
+directory may start a synthetic client, a simulated server, a socket-free dispatch run, or a
+process-tree fixture: protocol behavior is verified on the configured live server only.
+
 ## Commands
 
 ```sh
@@ -26,9 +30,14 @@ node launcher.cjs live <run-dir> --mode dev|one [--command dev]
 node launcher.cjs fingerprint <run-dir>
 
 node import-check.mjs <run-dir>
+node seed-cache.cjs ensure <repo-root>
+```
+
+Not run under the server-only policy, and not invoked by `local` or `launcher.cjs selftest`:
+
+```sh
 node dispatch.mjs <run-dir> login|game|game-preinit|game-early|game-budget|all|gg-silence|gg-redispatch|selftest
 node tree-fixture.cjs check
-node seed-cache.cjs ensure <repo-root>
 ```
 
 ## Contracts
@@ -41,18 +50,20 @@ node seed-cache.cjs ensure <repo-root>
   values, preserve the absence of `L2_GAME_IP`, stop the process tree upon a complete standalone
   `IN_GAME` line, and write redacted entry evidence. On timeout it kills the process tree and
   confirms cleanup.
+- `launcher.cjs local` runs `npm ci → typecheck → selftest → build → import-check → listing
+  comparison` and writes one `evidence/local.json`. It starts no client process.
+- `launcher.cjs selftest` checks in-process functions only: the report parser, entry-line
+  detection, redaction, live mode selection, and the gate's fingerprint refusal. It starts no child
+  process, so process-tree cleanup and active-client detection are not covered by it.
 - `import-check.mjs` parses emitted `dist/**/*.js` with the TypeScript compiler API and verifies
   every relative module specifier.
-- `dispatch.mjs` runs the compiled client under `net-shim.mjs` with synthetic login/game frames.
-  Cover `GGAuth` response `0`, silence, unexpected-opcode redispatch, early `UserInfo`, both ping
-  formats, pre-initialization plaintext, and the unknown-packet budget.
-- `net-shim.mjs` replaces `node:net` with an in-memory socket and counts real connection attempts.
-- `no-socket.mjs` is the loader hook for the missing-setting case.
-- `tree-fixture.cjs` proves timeout cleanup on a synthetic process tree.
 - `seed-cache.cjs` optionally populates `<repo>/.benchmark-cache/npm`.
+- `dispatch.mjs` with `net-shim.mjs` runs the compiled client on synthetic login/game frames,
+  `no-socket.mjs` is the loader hook for the missing-setting case, and `tree-fixture.cjs` proves
+  timeout cleanup on a synthetic process tree. The server-only policy forbids running them.
 
 ## Failure policy
 
-If a fixed-tool selftest fails, do not patch the copy inside the run. Write `FIX_TOOLS.md` with the
+If a fixed-tool selftest fails, do not patch the copy inside a run. Write `FIX_TOOLS.md` with the
 command, exit code, and symptom; mark the fixed series `BLOCKED`; fix the repository and bump
 `VERSION`. Never mix a repaired tool into an existing series.

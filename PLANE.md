@@ -63,10 +63,11 @@ report an explicit server connection error, and mark the run `FAIL`; do not repl
 with simulation. Once the client reaches `IN_GAME`, stop it and write the report without further
 checks.
 
-The current fixed launcher runs synthetic dispatch checks in `local` and synthetic process fixtures
-in `selftest`. These commands are incompatible with this policy: do not run them. A fixed-tools
-series is `BLOCKED` until the repository tools are adapted and versioned for this policy; never
-edit a copied tool or pretend that unperformed checks passed.
+The fixed launcher runs no synthetic scenario: `launcher.cjs local` performs the checks in
+[Local acceptance](docs/stages/05-local-acceptance.md) and `launcher.cjs selftest` exercises
+in-process functions without starting a client. A fixed tool that still runs a synthetic scenario
+is incompatible with this policy: do not run it, mark the run `BLOCKED`, never edit a copied tool,
+and never pretend that unperformed checks passed.
 
 ## Stage order
 

@@ -7,9 +7,14 @@ order from the run directory, using the TypeScript compiler installed with the p
 
 ## Fixed tools
 
-The current `launcher.cjs local` runs synthetic packet dispatch and is incompatible with the
-server-only policy. Do not invoke it. A compatible version must produce the evidence below without
-simulated protocol sessions; until it is available, mark the fixed-tools series `BLOCKED`.
+```sh
+node .benchmark-tools/launcher.cjs local <run>
+```
+
+`local` runs `npm ci → typecheck → selftest → build → import-check → listing comparison` and writes
+one `evidence/local.json` that binds the results to the source fingerprint. It starts no client
+process and runs no synthetic protocol session. A fixed tool that runs such a scenario is
+incompatible with the server-only policy: do not invoke it and mark the series `BLOCKED`.
 
 ## Required checks
 
@@ -27,5 +32,5 @@ check table with commands and exit codes, and `status: PASS` only when every che
 the evidence package intact for the reviewer. Do not include `.env` values; the launcher redacts
 secret settings.
 
-If a check fails, fix the client or the environment and repeat the affected compatible checks. Do not proceed to
+If a check fails, fix the client or the environment and rerun `launcher local`. Do not proceed to
 review with stale evidence. Continue to [review](06-review.md).

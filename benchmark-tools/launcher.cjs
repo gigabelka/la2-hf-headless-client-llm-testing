@@ -11,9 +11,7 @@ const crypto = require('node:crypto');
 const { spawn } = require('node:child_process');
 const { execFileSync } = require('node:child_process');
 const { parseEnv } = require('node:util');
-const { pathToFileURL } = require('node:url');
 
-const TOOL_DIR = __dirname;
 const IS_WINDOWS = process.platform === 'win32';
 const NPM = IS_WINDOWS ? 'npm.cmd' : 'npm';
 const LIVE_TIMEOUT_MS = 120_000;
@@ -478,6 +476,8 @@ async function runLocalCheck(checks, name, command, args, options = {}) {
   return result;
 }
 
+// Server-only policy: local acceptance starts no client process and runs no synthetic
+// protocol session. Every check is a compile, static, or socket-free known-answer check.
 async function local(run, options = {}) {
   const runRoot = path.resolve(run);
   const repoRoot = options.repo ? path.resolve(options.repo) : findRepoRoot(runRoot);
@@ -495,22 +495,14 @@ async function local(run, options = {}) {
     cwd: runRoot,
     accept: (result) => result.code === 0 && /self-tests:\s*12\/12/.test(result.stdout + result.stderr),
   });
-  await runLocalCheck(checks, 'build', NPM, ['run', 'build'], { cwd: runRoot });
+  await runLocalCheck(checks, 'build', NPM, ['run', 'build'], {
+    cwd: runRoot,
+    accept: (result) => result.code === 0 && fs.existsSync(path.join(runRoot, 'dist', 'index.js')),
+  });
   await runLocalCheck(checks, 'import-check', process.execPath, [path.join(tools, 'import-check.mjs'), runRoot], { cwd: runRoot });
-  await runLocalCheck(checks, 'dispatch-login', process.execPath, [path.join(tools, 'dispatch.mjs'), runRoot, 'login'], { cwd: runRoot });
-  await runLocalCheck(checks, 'dispatch-game', process.execPath, [path.join(tools, 'dispatch.mjs'), runRoot, 'game'], { cwd: runRoot });
-  await runLocalCheck(checks, 'dispatch-game-preinit', process.execPath, [path.join(tools, 'dispatch.mjs'), runRoot, 'game-preinit'], { cwd: runRoot });
-  await runLocalCheck(checks, 'dispatch-game-early', process.execPath, [path.join(tools, 'dispatch.mjs'), runRoot, 'game-early'], { cwd: runRoot });
-  await runLocalCheck(checks, 'dispatch-game-budget', process.execPath, [path.join(tools, 'dispatch.mjs'), runRoot, 'game-budget'], { cwd: runRoot });
-  await runLocalCheck(checks, 'dispatch-gg-silence', process.execPath, [path.join(tools, 'dispatch.mjs'), runRoot, 'gg-silence'], { cwd: runRoot });
-  await runLocalCheck(checks, 'dispatch-gg-redispatch', process.execPath, [path.join(tools, 'dispatch.mjs'), runRoot, 'gg-redispatch'], { cwd: runRoot });
-
-  const missing = await missingSetting(runRoot, tools);
-  addCheck(checks, 'missing-setting', 'npm run dev (no L2_* settings)', {
-    code: missing.code,
-    elapsedMs: missing.elapsedMs,
-    timedOut: missing.timedOut,
-    ok: missing.ok,
+  const listingComparison = await runLocalCheck(checks, 'listing-compare', process.execPath, [path.join(tools, 'listings.cjs'), 'compare', repoRoot, runRoot, '--group', 'all'], {
+    cwd: runRoot,
+    accept: (result) => result.code === 0 && /17\/17/.test(result.stdout + result.stderr),
   });
 
   let settings = null;
@@ -531,41 +523,12 @@ async function local(run, options = {}) {
     checks,
     status,
     selftestOutput: (selftest.stdout + selftest.stderr).split('\n').filter((line) => line.includes('self-tests:')).slice(-1)[0] || null,
+    listingComparison: (listingComparison.stdout + listingComparison.stderr).split('\n').map((line) => line.trim()).filter(Boolean).slice(-1)[0] || null,
   };
   writeJson(path.join(evidence, 'local.json'), value);
   console.log(`local: ${status} (${checks.filter((check) => check.result === 'ok').length}/${checks.length} checks)`);
   if (status !== 'PASS') process.exitCode = 1;
   return value;
-}
-
-async function missingSetting(runRoot, tools) {
-  if (fs.existsSync(path.join(runRoot, '.env'))) {
-    throw new Error('run directory must not contain .env');
-  }
-  const log = path.join(evidenceDir(runRoot), 'no-socket.log');
-  try {
-    fs.rmSync(log, { force: true });
-  } catch {
-    // ignore
-  }
-  const env = childEnv({});
-  env.NO_SOCKET_LOG = log;
-  const importPath = path.join(tools, 'no-socket.mjs');
-  // NODE_OPTIONS rejects a bare absolute Windows path; a file URL is portable.
-  const importUrl = pathToFileURL(importPath).href;
-  env.NODE_OPTIONS = `${env.NODE_OPTIONS ? env.NODE_OPTIONS + ' ' : ''}--import=${importUrl}`;
-  const result = await runProcess(NPM, ['run', 'dev'], { cwd: runRoot, env, timeoutMs: LIVE_TIMEOUT_MS });
-  const report = parseReport(result.stdout + result.stderr);
-  const socketAttempted = fs.existsSync(log) && readText(log).trim() !== '';
-  const notes = report.fields.notes || '';
-  const ok = result.code !== 0
-    && !result.timedOut
-    && report.count === 1
-    && report.fields.status === 'FAIL'
-    && report.notesPresent
-    && notes.trim() !== ''
-    && !socketAttempted;
-  return { ...result, report, socketAttempted, ok };
 }
 
 function activeClients(runRoot) {
@@ -670,28 +633,36 @@ function liveCommands(mode, command) {
 }
 
 async function runUntilInGame(command, args, options = {}) {
-  let buffer = '';
   let inGameAt = null;
   const started = process.hrtime.bigint();
   const result = await runProcess(command, args, {
     ...options,
-    onStdout: (chunk) => {
-      buffer += chunk;
-      const lines = buffer.split('\n');
-      buffer = lines.pop() || '';
-      for (const raw of lines) {
-        const line = raw.endsWith('\r') ? raw.slice(0, -1) : raw;
-        if (line === 'IN_GAME' && inGameAt === null) {
-          inGameAt = process.hrtime.bigint();
-          return true;
-        }
+    onStdout: lineSplitter((line) => {
+      if (line === 'IN_GAME' && inGameAt === null) {
+        inGameAt = process.hrtime.bigint();
+        return true;
       }
       return false;
-    },
+    }),
   });
   return { result, inGameObserved: inGameAt !== null,
     entryElapsedMs: inGameAt === null ? null : Number(inGameAt - started) / 1e6,
     elapsedMs: Number(process.hrtime.bigint() - started) / 1e6 };
+}
+
+// Complete stdout lines only, LF or CRLF terminated. Returns true once a line asks to stop.
+function lineSplitter(onLine) {
+  let buffer = '';
+  return (text) => {
+    buffer += text;
+    const lines = buffer.split('\n');
+    buffer = lines.pop() || '';
+    for (const raw of lines) {
+      const line = raw.endsWith('\r') ? raw.slice(0, -1) : raw;
+      if (onLine(line)) return true;
+    }
+    return false;
+  };
 }
 
 async function live(run, options) {
@@ -748,6 +719,8 @@ function fingerprintCommand(run, options = {}) {
   return value;
 }
 
+// In-process checks only: the server-only policy forbids starting a synthetic client or
+// process fixture, so process handling is verified on the authorized server, not here.
 async function selftest() {
   const problems = [];
   const expect = (condition, message) => {
@@ -782,62 +755,25 @@ async function selftest() {
   try { liveCommands('one', 'start'); } catch { unsupportedLiveCommand = true; }
   expect(unsupportedLiveCommand, 'unsupported live command');
 
-  const timeoutResult = await runProcess(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], {
-    timeoutMs: 200,
-    terminateTree: async (pid) => {
-      try { process.kill(pid); } catch { /* already stopped */ }
-      await new Promise((resolve) => setTimeout(resolve, 300));
-      return { cleaned: false, pids: [pid] };
-    },
-  });
-  expect(timeoutResult.timedOut && !timeoutResult.cleanup.cleaned && timeoutResult.cleanup.pids.length === 1,
-    'timeout must wait for cleanup confirmation even if the child closes first');
-
-  const synthetic = await runUntilInGame(process.execPath, ['-e',
-    "process.stdout.write('NOT_IN_GAME\\nIN_'); setTimeout(() => { process.stdout.write('GAME\\r\\n'); setInterval(() => {}, 1000); }, 100);"],
-    { timeoutMs: 5000 });
-  expect(synthetic.inGameObserved && synthetic.result.stoppedOnOutput && synthetic.result.cleanup.cleaned && !synthetic.result.timedOut,
-    'standalone split CRLF IN_GAME stops and cleans the process');
-  const unconfirmed = await runUntilInGame(process.execPath, ['-e', "console.log('IN_GAME'); setInterval(() => {}, 1000);"], {
-    timeoutMs: 5000,
-    terminateTree: async (pid) => {
-      try { process.kill(pid); } catch { /* already stopped */ }
-      await new Promise((resolve) => setTimeout(resolve, 100));
-      return { cleaned: false, pids: [pid] };
-    },
-  });
-  expect(unconfirmed.inGameObserved && !unconfirmed.result.cleanup.cleaned,
-    'entry cleanup must be confirmed before accepting the result');
-  const noEntry = await runUntilInGame(process.execPath, ['-e', "console.log(' IN_GAME ');"], { timeoutMs: 5000 });
-  expect(!noEntry.inGameObserved && !noEntry.result.stoppedOnOutput, 'non-standalone IN_GAME is rejected');
-  const noNewline = await runUntilInGame(process.execPath, ['-e', "process.stdout.write('IN_GAME');"], { timeoutMs: 5000 });
-  expect(!noNewline.inGameObserved, 'incomplete IN_GAME line is rejected');
-
-  const activeDir = fs.mkdtempSync(path.join(os.tmpdir(), 'l2-active-client-'));
-  const otherDir = fs.mkdtempSync(path.join(os.tmpdir(), 'l2-other-client-'));
-  try {
-    fs.mkdirSync(path.join(activeDir, 'src'));
-    fs.mkdirSync(path.join(otherDir, 'src'));
-    fs.writeFileSync(path.join(activeDir, 'src', 'index.ts'), 'setInterval(() => {}, 1000);');
-    fs.writeFileSync(path.join(otherDir, 'src', 'index.ts'), 'setInterval(() => {}, 1000);');
-    const active = spawn(process.execPath, ['src/index.ts'], { cwd: activeDir, windowsHide: true });
-    const other = spawn(process.execPath, ['src/index.ts'], { cwd: otherDir, windowsHide: true });
-    try {
-      await new Promise((resolve) => setTimeout(resolve, 300));
-      const clients = activeClients(activeDir);
-      expect(clients.some((row) => row.ProcessId === active.pid), 'relative client entry must be detected');
-      expect(!clients.some((row) => row.ProcessId === other.pid), 'client in another directory must be excluded');
-    } finally {
-      active.kill();
-      other.kill();
-      await Promise.all([new Promise((resolve) => active.once('close', resolve)), new Promise((resolve) => other.once('close', resolve))]);
-    }
-  } catch (error) {
-    problems.push(`active-client check: ${error.message}`);
-  } finally {
-    fs.rmSync(activeDir, { recursive: true, force: true });
-    fs.rmSync(otherDir, { recursive: true, force: true });
-  }
+  // Entry detection is checked on text only: the server-only policy forbids a synthetic client.
+  const collector = () => {
+    const seen = [];
+    const feed = lineSplitter((line) => {
+      seen.push(line);
+      return line === 'IN_GAME';
+    });
+    return { seen, feed };
+  };
+  const split = collector();
+  expect(split.feed('NOT_IN_GAME\nIN_') === false && split.feed('GAME\r\n') === true
+    && split.seen.join('|') === 'NOT_IN_GAME|IN_GAME', 'standalone split CRLF IN_GAME is detected');
+  const padded = collector();
+  expect(padded.feed(' IN_GAME \n') === false && padded.feed('xIN_GAME\n') === false
+    && padded.feed('IN_GAMEx\n') === false, 'non-standalone IN_GAME is rejected');
+  const incomplete = collector();
+  expect(incomplete.feed('IN_GAME') === false && incomplete.seen.length === 0, 'incomplete IN_GAME line is rejected');
+  const afterEntry = collector();
+  expect(afterEntry.feed('IN_GAME\nIN_GAME\n') === true && afterEntry.seen.length === 1, 'detection stops at the first entry line');
 
   const envDir = fs.mkdtempSync(path.join(os.tmpdir(), 'l2-launcher-env-'));
   try {
@@ -877,19 +813,6 @@ async function selftest() {
     expect(staleFailed, 'stale review fingerprint must fail gate');
   } finally {
     fs.rmSync(gateDir, { recursive: true, force: true });
-  }
-
-  const treeTool = path.join(TOOL_DIR, 'tree-fixture.cjs');
-  if (fs.existsSync(treeTool)) {
-    try {
-      const result = require('node:child_process').spawnSync(process.execPath, [treeTool, 'check'], {
-        encoding: 'utf8',
-        timeout: 30_000,
-      });
-      expect(result.status === 0, `tree-fixture check: ${(result.stderr || result.stdout || '').trim()}`);
-    } catch (error) {
-      problems.push(`tree-fixture check failed to run: ${error.message}`);
-    }
   }
 
   if (problems.length) {
