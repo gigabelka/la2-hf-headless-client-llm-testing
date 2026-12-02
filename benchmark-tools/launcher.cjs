@@ -201,6 +201,7 @@ function runProcess(command, args, options = {}) {
     timeoutMs = 0,
     onStdout = null,
     onStderr = null,
+    terminateTree = killTree,
   } = options;
   return new Promise((resolve) => {
     const started = Date.now();
@@ -220,6 +221,7 @@ function runProcess(command, args, options = {}) {
     let stderr = '';
     let timedOut = false;
     let cleanup = { cleaned: true, pids: [] };
+    let cleanupPromise = null;
     let timer = null;
 
     child.stdout.on('data', (chunk) => {
@@ -234,18 +236,21 @@ function runProcess(command, args, options = {}) {
     });
 
     if (timeoutMs > 0) {
-      timer = setTimeout(async () => {
+      timer = setTimeout(() => {
         timedOut = true;
-        cleanup = await killTree(child.pid);
+        cleanup = { cleaned: false, pids: [] };
+        cleanupPromise = terminateTree(child.pid).catch(() => ({ cleaned: false, pids: [] }));
       }, timeoutMs);
     }
 
-    child.on('error', (error) => {
+    child.on('error', async (error) => {
       if (timer) clearTimeout(timer);
+      if (cleanupPromise) cleanup = await cleanupPromise;
       resolve({ code: null, stdout, stderr: stderr + String(error), elapsedMs: Date.now() - started, timedOut, cleanup });
     });
-    child.on('close', (code) => {
+    child.on('close', async (code) => {
       if (timer) clearTimeout(timer);
+      if (cleanupPromise) cleanup = await cleanupPromise;
       resolve({ code, stdout, stderr, elapsedMs: Date.now() - started, timedOut, cleanup });
     });
   });
@@ -281,10 +286,14 @@ function parseReport(text) {
 }
 
 function numberField(fields, key) {
-  const value = fields[key];
-  if (value === undefined) return null;
-  const parsed = Number.parseInt(value, 10);
-  return Number.isFinite(parsed) ? parsed : null;
+  let value = fields[key];
+  if (value === undefined && fields.artifacts !== undefined) {
+    const item = fields.artifacts.split(/\s+/).find((part) => part.startsWith(`${key}=`));
+    if (item !== undefined) value = item.slice(key.length + 1);
+  }
+  if (value === undefined || !/^\d+$/.test(value)) return null;
+  const parsed = Number(value);
+  return Number.isSafeInteger(parsed) ? parsed : null;
 }
 
 function checkReport(report, expected) {
@@ -407,7 +416,7 @@ async function prepare(run, options) {
 
   let install = await installPromise;
   let installEnded = Date.now();
-  let fallbackToOnline = false;
+  let fallbackToOnline = cachePolicy === 'seeded-offline' && !seeded;
   if (install.code !== 0 && seeded) {
     fallbackToOnline = true;
     const retryStarted = Date.now();
@@ -483,6 +492,9 @@ async function local(run, options = {}) {
   await runLocalCheck(checks, 'import-check', process.execPath, [path.join(tools, 'import-check.mjs'), runRoot], { cwd: runRoot });
   await runLocalCheck(checks, 'dispatch-login', process.execPath, [path.join(tools, 'dispatch.mjs'), runRoot, 'login'], { cwd: runRoot });
   await runLocalCheck(checks, 'dispatch-game', process.execPath, [path.join(tools, 'dispatch.mjs'), runRoot, 'game'], { cwd: runRoot });
+  await runLocalCheck(checks, 'dispatch-game-preinit', process.execPath, [path.join(tools, 'dispatch.mjs'), runRoot, 'game-preinit'], { cwd: runRoot });
+  await runLocalCheck(checks, 'dispatch-game-early', process.execPath, [path.join(tools, 'dispatch.mjs'), runRoot, 'game-early'], { cwd: runRoot });
+  await runLocalCheck(checks, 'dispatch-game-budget', process.execPath, [path.join(tools, 'dispatch.mjs'), runRoot, 'game-budget'], { cwd: runRoot });
   await runLocalCheck(checks, 'dispatch-gg-silence', process.execPath, [path.join(tools, 'dispatch.mjs'), runRoot, 'gg-silence'], { cwd: runRoot });
   await runLocalCheck(checks, 'dispatch-gg-redispatch', process.execPath, [path.join(tools, 'dispatch.mjs'), runRoot, 'gg-redispatch'], { cwd: runRoot });
 
@@ -506,6 +518,7 @@ async function local(run, options = {}) {
   const value = {
     schema: 1,
     toolPolicy: 'fixed',
+    cachePolicy: fs.existsSync(path.join(evidence, 'prepare.json')) ? readJson(path.join(evidence, 'prepare.json')).cachePolicy : 'unknown',
     toolsHash: toolsReport,
     fingerprint: fp,
     checks,
@@ -549,14 +562,57 @@ async function missingSetting(runRoot, tools) {
 }
 
 function activeClients(runRoot) {
-  if (!IS_WINDOWS) return [];
+  if (!IS_WINDOWS) {
+    try {
+      const output = execFileSync('ps', ['-eo', 'pid=,args='], { encoding: 'utf8', timeout: 10_000 });
+      return output.split('\n').map((line) => /^\s*(\d+)\s+(.*)$/.exec(line)).filter(Boolean)
+        .filter((match) => Number(match[1]) !== process.pid && /(?:^|\/)node(?:\s|$)/.test(match[2]) && /(?:src\/index\.ts|dist\/index\.js)/.test(match[2]) && (match[2].includes(runRoot) || fs.realpathSync(`/proc/${match[1]}/cwd`) === fs.realpathSync(runRoot)))
+        .map((match) => ({ ProcessId: Number(match[1]), CommandLine: match[2] }));
+    } catch (error) {
+      throw new Error(`cannot verify active clients: ${error.message}`);
+    }
+  }
   const quoted = runRoot.replace(/'/g, "''");
   const script = [
+    "$ErrorActionPreference = 'Stop';",
     `$run = '${quoted}';`,
+    `Add-Type -TypeDefinition @'
+using System;
+using System.ComponentModel;
+using System.Runtime.InteropServices;
+using System.Text;
+public static class L2ProcessDirectory {
+  [DllImport("kernel32.dll", SetLastError=true)] static extern IntPtr OpenProcess(uint access, bool inherit, int id);
+  [DllImport("kernel32.dll", SetLastError=true)] static extern bool CloseHandle(IntPtr handle);
+  [DllImport("kernel32.dll", SetLastError=true)] static extern bool ReadProcessMemory(IntPtr handle, IntPtr address, byte[] data, int length, out IntPtr read);
+  [DllImport("ntdll.dll")] static extern int NtQueryInformationProcess(IntPtr handle, int type, ref BasicInfo info, int length, out int returned);
+  [StructLayout(LayoutKind.Sequential)] struct BasicInfo { public IntPtr reserved, peb, reserved2, reserved3, id, reserved4; }
+  static byte[] Read(IntPtr h, long address, int length) {
+    var data = new byte[length]; IntPtr count;
+    if (!ReadProcessMemory(h, new IntPtr(address), data, length, out count) || count.ToInt64() != length) throw new Win32Exception(Marshal.GetLastWin32Error());
+    return data;
+  }
+  public static string CurrentDirectory(int id) {
+    if (IntPtr.Size != 8) throw new InvalidOperationException("64-bit PowerShell required");
+    IntPtr h = OpenProcess(0x1010, false, id);
+    if (h == IntPtr.Zero) throw new Win32Exception(Marshal.GetLastWin32Error());
+    try {
+      var info = new BasicInfo(); int returned;
+      if (NtQueryInformationProcess(h, 0, ref info, Marshal.SizeOf(typeof(BasicInfo)), out returned) != 0) throw new InvalidOperationException("cannot read process information");
+      long parameters = BitConverter.ToInt64(Read(h, info.peb.ToInt64() + 0x20, 8), 0);
+      byte[] directory = Read(h, parameters + 0x38, 16);
+      int length = BitConverter.ToUInt16(directory, 0);
+      long address = BitConverter.ToInt64(directory, 8);
+      return Encoding.Unicode.GetString(Read(h, address, length));
+    } finally { CloseHandle(h); }
+  }
+}
+'@
+`,
     '@(Get-CimInstance Win32_Process | Where-Object {',
-    '  $_.ProcessId -ne $PID -and $_.CommandLine -and $_.CommandLine.Contains($run) -and',
+    "  $_.Name -eq 'node.exe' -and $_.ProcessId -ne $PID -and $_.CommandLine -and",
     "  ($_.CommandLine.Contains('src\\index.ts') -or $_.CommandLine.Contains('dist\\index.js') -or $_.CommandLine.Contains('src/index.ts') -or $_.CommandLine.Contains('dist/index.js'))",
-    '} | Select-Object ProcessId,CommandLine) | ConvertTo-Json -Compress',
+    '} | Where-Object { $_.CommandLine.Contains($run) -or ([IO.Path]::GetFullPath([L2ProcessDirectory]::CurrentDirectory($_.ProcessId)).TrimEnd([char]92) -ieq [IO.Path]::GetFullPath($run).TrimEnd([char]92)) } | Select-Object ProcessId,CommandLine) | ConvertTo-Json -Compress',
   ].join(' ');
   try {
     const output = execFileSync('powershell', ['-NoProfile', '-Command', script], {
@@ -567,8 +623,8 @@ function activeClients(runRoot) {
     if (!output.trim()) return [];
     const rows = JSON.parse(output);
     return Array.isArray(rows) ? rows : [rows];
-  } catch {
-    return [];
+  } catch (error) {
+    throw new Error(`cannot verify active clients: ${error.message}`);
   }
 }
 
@@ -585,6 +641,10 @@ function gate(run) {
   if (localValue.toolsHash !== toolsHash(runRoot)) throw new Error('gate: fixed tools changed after local acceptance');
   if (JSON.stringify(localValue.fingerprint) !== JSON.stringify(review.fingerprint)) {
     throw new Error('gate: review fingerprint does not match local evidence');
+  }
+  const current = fingerprint(runRoot, null);
+  for (const key of ['sources', 'dist', 'manifest']) {
+    if (current[key] !== localValue.fingerprint[key]) throw new Error(`gate: ${key} changed after local acceptance`);
   }
   if (review.verdict !== 'no checklist violations' && !(Array.isArray(review.findings) && review.findings.length === 0)) {
     throw new Error('gate: independent review did not clear the client');
@@ -612,21 +672,28 @@ async function live(run, options) {
   const runRoot = path.resolve(run);
   const repoRoot = options.repo ? path.resolve(options.repo) : findRepoRoot(runRoot);
   // Live execution requires matching local evidence and an independent review.
-  gate(runRoot);
-  const settings = readLiveEnv(repoRoot);
+  const gateResult = gate(runRoot);
   const commands = liveCommands(options.mode || 'both', options.command);
   const evidence = evidenceDir(runRoot);
   fs.mkdirSync(evidence, { recursive: true });
   const results = [];
+  let settings;
+  let settingsHash;
 
   for (const command of commands) {
+    settings = readLiveEnv(repoRoot);
+    const currentSettingsHash = serverSettingsHash(settings);
+    if (gateResult.local.fingerprint.serverSettings !== currentSettingsHash || (settingsHash && settingsHash !== currentSettingsHash)) {
+      throw new Error('live: server settings changed since local acceptance or between runs');
+    }
+    settingsHash = currentSettingsHash;
     const active = activeClients(runRoot);
     if (active.length > 0) {
       throw new Error(`live: previous client is still active (${active.map((row) => row.ProcessId).join(', ')})`);
     }
     let inGameAt = null;
     let buffer = '';
-    const started = Date.now();
+    const started = process.hrtime.bigint();
     const npmArgs = command === 'dev' ? ['run', 'dev'] : ['start'];
     const result = await runProcess(NPM, npmArgs, {
       cwd: runRoot,
@@ -637,11 +704,11 @@ async function live(run, options) {
         const lines = buffer.split(/\r?\n/);
         buffer = lines.pop() || '';
         for (const line of lines) {
-          if (line.trim() === 'IN_GAME' && inGameAt === null) inGameAt = Date.now();
+          if (line.trim() === 'IN_GAME' && inGameAt === null) inGameAt = process.hrtime.bigint();
         }
       },
     });
-    const exited = Date.now();
+    const exited = process.hrtime.bigint();
     const report = parseReport(result.stdout + result.stderr);
     const problems = checkReport(report, {
       status: 'PASS',
@@ -652,7 +719,7 @@ async function live(run, options) {
     if (result.timedOut) problems.push('external timeout');
     if (!result.cleanup.cleaned) problems.push('process tree cleanup was not confirmed');
     if (inGameAt === null) problems.push('IN_GAME was not observed');
-    const keepaliveMs = inGameAt === null ? null : exited - inGameAt;
+    const keepaliveMs = inGameAt === null ? null : Number(exited - inGameAt) / 1e6;
     if (keepaliveMs !== null && keepaliveMs < KEEPALIVE_MS) problems.push(`keepalive ${keepaliveMs} ms < ${KEEPALIVE_MS} ms`);
     const pings = numberField(report.fields, 'pingsAnswered');
     if (pings === null) problems.push('pingsAnswered is missing or not a number');
@@ -660,7 +727,7 @@ async function live(run, options) {
     const entry = {
       command,
       exitCode: result.code,
-      elapsedMs: result.elapsedMs,
+      elapsedMs: Number(exited - started) / 1e6,
       timedOut: result.timedOut,
       cleanup: result.cleanup,
       inGameObserved: inGameAt !== null,
@@ -681,10 +748,9 @@ async function live(run, options) {
     console.log(`live ${command}: ${entry.result} (keepalive ${keepaliveMs} ms, pings ${pings})`);
   }
 
-  const bothCompleted = results.length === 2 && results.every((item) => item.reportCount === 1);
   const pingsObserved = results.some((item) => (item.pingsAnswered || 0) > 0);
   const allOk = results.every((item) => item.result === 'ok');
-  const status = allOk && pingsObserved ? 'PASS' : (bothCompleted && !pingsObserved ? 'BLOCKED' : 'FAIL');
+  const status = allOk && pingsObserved ? 'PASS' : 'FAIL';
   writeJson(path.join(evidence, 'live.json'), {
     schema: 1,
     status,
@@ -712,7 +778,7 @@ function fingerprintCommand(run, options = {}) {
   return value;
 }
 
-function selftest() {
+async function selftest() {
   const problems = [];
   const expect = (condition, message) => {
     if (!condition) problems.push(message);
@@ -728,6 +794,9 @@ function selftest() {
     expect(report.notesPresent && report.notesEmpty, `${name}: empty notes`);
     expect(numberField(report.fields, 'pingsAnswered') === 1, `${name}: pings`);
   }
+  const artifactsReport = parseReport('=== REPORT ===\nstatus: PASS\nartifacts: pingsAnswered=1 ggSkipped=false\nnotes:\n');
+  expect(numberField(artifactsReport.fields, 'pingsAnswered') === 1, 'pings in artifacts');
+  expect(numberField({ artifacts: 'pingsAnswered=1x' }, 'pingsAnswered') === null, 'invalid ping count');
 
   const duplicate = '=== REPORT ===\nstatus: PASS\n=== REPORT ===\nstatus: FAIL\n';
   expect(parseReport(duplicate).count === 2, 'duplicate markers');
@@ -740,6 +809,43 @@ function selftest() {
   expect(JSON.stringify(liveCommands('one', 'dev')) === JSON.stringify(['dev']), 'single-command dev');
   expect(JSON.stringify(liveCommands('one', 'start')) === JSON.stringify(['start']), 'single-command start');
   expect(JSON.stringify(liveCommands('both')) === JSON.stringify(['dev', 'start']), 'both commands');
+
+  const timeoutResult = await runProcess(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], {
+    timeoutMs: 200,
+    terminateTree: async (pid) => {
+      try { process.kill(pid); } catch { /* already stopped */ }
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      return { cleaned: false, pids: [pid] };
+    },
+  });
+  expect(timeoutResult.timedOut && !timeoutResult.cleanup.cleaned && timeoutResult.cleanup.pids.length === 1,
+    'timeout must wait for cleanup confirmation even if the child closes first');
+
+  const activeDir = fs.mkdtempSync(path.join(os.tmpdir(), 'l2-active-client-'));
+  const otherDir = fs.mkdtempSync(path.join(os.tmpdir(), 'l2-other-client-'));
+  try {
+    fs.mkdirSync(path.join(activeDir, 'src'));
+    fs.mkdirSync(path.join(otherDir, 'src'));
+    fs.writeFileSync(path.join(activeDir, 'src', 'index.ts'), 'setInterval(() => {}, 1000);');
+    fs.writeFileSync(path.join(otherDir, 'src', 'index.ts'), 'setInterval(() => {}, 1000);');
+    const active = spawn(process.execPath, ['src/index.ts'], { cwd: activeDir, windowsHide: true });
+    const other = spawn(process.execPath, ['src/index.ts'], { cwd: otherDir, windowsHide: true });
+    try {
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      const clients = activeClients(activeDir);
+      expect(clients.some((row) => row.ProcessId === active.pid), 'relative client entry must be detected');
+      expect(!clients.some((row) => row.ProcessId === other.pid), 'client in another directory must be excluded');
+    } finally {
+      active.kill();
+      other.kill();
+      await Promise.all([new Promise((resolve) => active.once('close', resolve)), new Promise((resolve) => other.once('close', resolve))]);
+    }
+  } catch (error) {
+    problems.push(`active-client check: ${error.message}`);
+  } finally {
+    fs.rmSync(activeDir, { recursive: true, force: true });
+    fs.rmSync(otherDir, { recursive: true, force: true });
+  }
 
   const envDir = fs.mkdtempSync(path.join(os.tmpdir(), 'l2-launcher-env-'));
   try {
@@ -830,7 +936,7 @@ async function main() {
   }
   switch (command) {
     case 'selftest':
-      selftest();
+      await selftest();
       break;
     case 'prepare':
       if (!positional[0]) throw new Error('prepare requires a run directory');

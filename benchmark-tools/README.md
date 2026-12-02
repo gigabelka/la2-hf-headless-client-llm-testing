@@ -26,7 +26,7 @@ node launcher.cjs live <run-dir> --mode both|dev|start|one [--command dev|start]
 node launcher.cjs fingerprint <run-dir>
 
 node import-check.mjs <run-dir>
-node dispatch.mjs <run-dir> login|game|all|gg-silence|gg-redispatch|selftest
+node dispatch.mjs <run-dir> login|game|game-preinit|game-early|game-budget|all|gg-silence|gg-redispatch|selftest
 node tree-fixture.cjs check
 node seed-cache.cjs ensure <repo-root>
 ```

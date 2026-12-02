@@ -129,10 +129,12 @@ async function loadCrypto(runDir) {
   const blowfish = await import(pathToFileURL(path.join(base, 'crypto', 'Blowfish.js')).href);
   const loginCryptModule = await import(pathToFileURL(path.join(base, 'crypto', 'LoginCrypt.js')).href);
   const gameCryptModule = await import(pathToFileURL(path.join(base, 'crypto', 'GameCrypt.js')).href);
+  const rsa = await import(pathToFileURL(path.join(base, 'crypto', 'ScrambledRsaKey.js')).href);
   return {
     blowfishEncrypt: blowfish.blowfishEncrypt,
     LoginCrypt: loginCryptModule.LoginCrypt,
     GameCrypt: gameCryptModule.GameCrypt,
+    unscrambleModulus: rsa.unscrambleModulus,
   };
 }
 
@@ -142,6 +144,8 @@ async function selftest(runDir) {
 
   const initCipher = crypto.blowfishEncrypt(encryptInit(initPlaintext()), STATIC_KEY);
   const decrypted = new crypto.LoginCrypt().decryptInit(initCipher);
+  if (!decrypted.equals(initPlaintext())) problems.push('Init round-trip plaintext mismatch');
+  if (!crypto.unscrambleModulus(scrambleModulus(RSA_MODULUS)).equals(RSA_MODULUS)) problems.push('RSA modulus scramble mismatch');
   if (decrypted.length !== 176) problems.push(`Init round-trip length ${decrypted.length}`);
   if (decrypted.subarray(0, 9).toString('hex') !== initPlaintext().subarray(0, 9).toString('hex')) {
     problems.push('Init round-trip header mismatch');
@@ -190,6 +194,21 @@ async function driver(runDir, mode) {
   let loginCipherSent = false;
   let ggSilenceAt = null;
   let ggSkippedObserved = false;
+  let awaitingPlainPong = false;
+  let plainPongObserved = false;
+  let budgetFailureObserved = false;
+  let budgetIgnored = 0;
+  let inGameObserved = false;
+  let keyMappingCount = 0;
+  let enterWorldCount = 0;
+  const originalLog = console.log;
+  console.log = (...args) => {
+    const line = args.join(' ');
+    if (line.includes('unknown opcode 153 in WAIT_CHAR_LIST')) budgetFailureObserved = true;
+    if (line === 'ignored opcode 153 in WAIT_CHAR_LIST') budgetIgnored += 1;
+    if (line === 'IN_GAME') inGameObserved = true;
+    originalLog(...args);
+  };
 
   const seen = new Set();
   const buffers = new Map();
@@ -203,14 +222,7 @@ async function driver(runDir, mode) {
 
   function handleLogin(socket, body) {
     clientWrites += 1;
-    if (!loginCipherSent) {
-      // The first login write is the Init request. The response is always encrypted.
-      const initBody = crypto.blowfishEncrypt(encryptInit(initPlaintext()), STATIC_KEY);
-      send(socket, initBody);
-      loginCrypt.setSessionKey(SESSION_KEY);
-      loginCipherSent = true;
-      return;
-    }
+    if (!loginCipherSent) throw new Error('login write before server Init');
     const plain = loginCrypt.decrypt(body);
     const opcode = plain[0];
     if (opcode === 0x07) {
@@ -223,6 +235,7 @@ async function driver(runDir, mode) {
         send(socket, loginCrypt.encrypt(concat(u8(0x0b), i32(0))));
       }
     } else if (opcode === 0x00) {
+      if (plain.length < 133 || plain.readInt32LE(129) !== 0) throw new Error('incorrect GG response in RequestAuthLogin');
       if (mode === 'gg-silence' || mode === 'gg-redispatch') {
         ggSkippedObserved = true;
         if (ggSilenceAt !== null && Date.now() - ggSilenceAt < 2500) {
@@ -241,6 +254,15 @@ async function driver(runDir, mode) {
   function handleGame(socket, body) {
     clientWrites += 1;
     if (gameCrypt === null) {
+      if (mode === 'game-preinit' && !awaitingPlainPong) {
+        awaitingPlainPong = true;
+        send(socket, pingBody(0xd3, 42));
+        return;
+      }
+      if (awaitingPlainPong) {
+        if (!body.equals(pongBody(42))) throw new Error('pre-initialization pong was not plaintext or had the wrong payload');
+        plainPongObserved = true;
+      }
       // ProtocolVersion is the first raw write; answer with a plaintext CryptInit.
       const cryptInit = concat(u8(0x2e), u8(1), GAME_KEY, i32(1));
       send(socket, cryptInit);
@@ -251,15 +273,21 @@ async function driver(runDir, mode) {
     const plain = gameCrypt.decrypt(body);
     const opcode = plain[0];
     if (opcode === 0x2b) {
-      send(socket, gameCrypt.encrypt(concat(u8(0x09), i32(1))));
+      if (mode === 'game-budget') {
+        for (let i = 0; i < 11; i += 1) send(socket, gameCrypt.encrypt(u8(0x99)));
+      } else {
+        send(socket, gameCrypt.encrypt(concat(u8(0x09), i32(1))));
+      }
     } else if (opcode === 0x12) {
       const slot = plain.readInt32LE(1);
       if (slot !== 0) throw new Error(`unexpected char slot ${slot}`);
-      send(socket, gameCrypt.encrypt(u8(0x0b)));
+      send(socket, gameCrypt.encrypt(u8(mode === 'game-early' ? 0x32 : 0x0b)));
     } else if (opcode === 0xd0) {
       // RequestKeyMapping; EnterWorld follows as a separate write.
+      if (plain.length !== 3 || plain.readUInt16LE(1) !== 0x21 || ++keyMappingCount !== 1) throw new Error('invalid or duplicate RequestKeyMapping');
     } else if (opcode === 0x11) {
-      send(socket, gameCrypt.encrypt(u8(0x32)));
+      if (plain.length !== 105 || ++enterWorldCount !== 1) throw new Error('invalid or duplicate EnterWorld');
+      if (mode !== 'game-early') send(socket, gameCrypt.encrypt(u8(0x32)));
       send(socket, gameCrypt.encrypt(pingBody(0xd3, 1)));
       send(socket, gameCrypt.encrypt(extendedPingBody(2)));
     } else if (opcode === 0xa8) {
@@ -267,6 +295,7 @@ async function driver(runDir, mode) {
       const pingId = plain.readInt32LE(1);
       if (pongCount === 1 && pingId !== 1) throw new Error(`first pong id ${pingId}`);
       if (pongCount === 2 && pingId !== 2) throw new Error(`second pong id ${pingId}`);
+      if (!plain.equals(pongBody(pingId))) throw new Error('incorrect pong payload');
     }
   }
 
@@ -296,6 +325,12 @@ async function driver(runDir, mode) {
       if (!seen.has(socket)) {
         seen.add(socket);
         indices.set(socket, seen.size);
+        if (seen.size === 1) {
+          const initBody = crypto.blowfishEncrypt(encryptInit(initPlaintext()), STATIC_KEY);
+          loginCrypt.setSessionKey(SESSION_KEY);
+          loginCipherSent = true;
+          setImmediate(() => send(socket, initBody));
+        }
       }
       const index = indices.get(socket);
       const written = Array.isArray(socket.written) ? socket.written : [];
@@ -333,7 +368,11 @@ async function driver(runDir, mode) {
         finish(true, mode);
       }
     }
-    if (mode === 'game' && loginDone && pongCount >= 2) {
+    if (mode === 'game-budget' && budgetFailureObserved && budgetIgnored === 10 && process.exitCode === 1) {
+      clearTimeout(deadline);
+      finish(true, mode);
+    }
+    if (['game', 'game-preinit', 'game-early'].includes(mode) && loginDone && inGameObserved && keyMappingCount === 1 && enterWorldCount === 1 && pongCount >= 2 && (mode !== 'game-preinit' || plainPongObserved)) {
       clearTimeout(deadline);
       gameDone = true;
       finish(true, 'game');
@@ -403,11 +442,11 @@ async function main() {
     process.exitCode = await selftest(runDir);
     return;
   }
-  if (!['login', 'game', 'all', 'gg-silence', 'gg-redispatch'].includes(mode)) {
+  if (!['login', 'game', 'game-preinit', 'game-early', 'game-budget', 'all', 'gg-silence', 'gg-redispatch'].includes(mode)) {
     throw new Error(`unknown dispatch mode: ${mode}`);
   }
 
-  const modes = mode === 'all' ? ['game'] : [mode];
+  const modes = mode === 'all' ? ['game', 'game-preinit', 'game-early', 'game-budget'] : [mode];
   for (const current of modes) {
     const result = await new Promise((resolve) => {
       const child = spawn(process.execPath, ['--import', pathToFileURL(netShimPath).href, dispatchPath, '--driver', runDir, current], {
