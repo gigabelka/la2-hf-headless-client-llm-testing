@@ -4,7 +4,8 @@ Parent: [PLANE.md](../../PLANE.md). This file is subordinate to `PLANE.md`.
 
 ## Workspace
 
-1. Record the absolute repository path, Node.js and npm versions, OS, model, run mode, plan
+1. Start a monotonic total timer and record stage durations as they finish, including tool
+   preparation and review wait. Record the absolute repository path, Node.js and npm versions, OS, model, run mode, plan
    revision, `tool-policy`, `tools-revision`, and `cache-policy`. Compare total run times only
    inside a series whose full key matches. The target Node.js version is `24.15.0`; a newer
    `24.x` is recorded and marked incomparable with the `24.15.0` series.
@@ -20,8 +21,12 @@ Parent: [PLANE.md](../../PLANE.md). This file is subordinate to `PLANE.md`.
    `add`, `commit`, `branch`, `checkout`, `switch`, `stash`, `reset`, `clean`, `worktree`, `init`,
    and `push` are prohibited, as are changes to the Git index, refs, or history. Preserve the
    user's source working tree.
-5. Use `<repo-root>/.env` as the sole source of live settings. Read values only at launch. Pass
-   them through the child environment, clear inherited client settings, and preserve the absence
+5. Use `<repo-root>/.env` as the sole source of live settings. Read credentials and other sensitive
+   values only at launch. If an approval mechanism requires
+   the destination before launch, inspect only the configured login host and port and optional game
+   host and port; do not read credentials for this purpose. The game server may also be selected
+   from the login server response. Pass live settings through the child environment, clear inherited
+   client settings, and preserve the absence
    of the optional `L2_GAME_IP`. Treat the source `.env` as read-only. Keep usernames, passwords,
    session keys, and authentication payloads out of arguments, stdout, reports, and subagent
    assignments. Only `.env.example` belongs in the run directory.

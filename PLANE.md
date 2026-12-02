@@ -3,11 +3,11 @@
 Give the agent this instruction from the repository root.
 
 > Follow `PLANE.md` in From Scratch Lite mode with `tool-policy: fixed`. Build the client, obtain
-> independent review, and report the build and live connection results.
+> independent review, and report the build and live connection results. Live acceptance uses the
+> repository `.env` to authenticate to its configured login server and the selected game server.
 
 This benchmark measures whether an LLM can build a minimal Node.js and TypeScript client for
-HighFive protocol `267` that logs in, selects a character, enters the world, stays connected for 60
-seconds, and answers server pings. The agent creates the client files, installs dependencies, runs
+HighFive protocol `267` that logs in, selects a character, and enters the world. The agent creates the client files, installs dependencies, runs
 the checks, waits for the results, and fixes reproducible defects within the run. Deliver the
 client directory and a report with measured results.
 
@@ -20,7 +20,7 @@ disagree, `PLANE.md` wins. `PLANE.md` takes precedence over `README.md` and `.cl
 | Mode | What it measures | How to run it |
 | --- | --- | --- |
 | **From Scratch, self-contained plan** | Implementation from a single task and coordination of subagents | Give the agent this file and follow the [full role sequence](docs/stages/full-roles.md). Use `tool-policy: generated` as the control. |
-| **From Scratch Lite — fixed tools** (default) | Implementation with one executor, automated checks, and one independent pre-network review; tool authoring is not measured | Copy [`benchmark-tools/`](benchmark-tools/README.md), run `launcher.cjs selftest`, and follow the [stage order](#stage-order). Record `tool-policy: fixed`. |
+| **From Scratch Lite — fixed tools** (default) | Implementation with one executor, automated checks, and one independent pre-network review; tool authoring is not measured | Copy compatible [`benchmark-tools/`](benchmark-tools/README.md) and follow the [stage order](#stage-order) without synthetic runs. Record `tool-policy: fixed`. |
 | **From Scratch Lite — generated tools** (control) | The same task plus tool authoring | Generate and verify temporary tools from [the prompts](docs/stages/01-tools.md#generated-tools-control). Record `tool-policy: generated`. |
 | **Short plan with a specification reference** | Repository navigation with a smaller initial prompt | Give a short prompt that points to a fixed revision of this file. Follow the [full role sequence](docs/stages/full-roles.md) and record a separate series. |
 | **Existing client review** | Finding defects and simplifying an existing implementation | Use only on explicit request. Follow the [existing client workflow](docs/stages/existing-review.md) and record a separate series. |
@@ -44,18 +44,42 @@ runs are different series even on the same plan revision. `cold-online` and `see
 different subseries. The target Node.js version is `24.15.0`; a newer `24.x` is recorded and marked
 incomparable with the `24.15.0` series.
 
+## Live settings
+
+Use `<repo-root>/.env` as the sole source of live connection and account settings. The fixed
+launcher reads the file at each live launch and passes the settings to the client through its
+child environment. The game server address can be supplied by the login server unless the optional
+`L2_GAME_IP` override is set. Follow [run scope](docs/stages/00-run-scope.md) for secret handling
+and [live acceptance](docs/stages/07-live.md) for platform approval restrictions.
+
+## Server-only protocol verification
+
+A live server is always expected. Verify client/server behavior only against the real server
+configured in `.env`; do not run synthetic clients, simulated servers, socket-free packet dispatch,
+or process-tree fixture runs. Compile checks, static import and listing verification, and the
+socket-free cryptographic known-answer tests remain applicable before networking. Do not treat
+unobserved server branches as verified. If the server does not respond or cannot be reached, stop,
+report an explicit server connection error, and mark the run `FAIL`; do not replace the live check
+with simulation. Once the client reaches `IN_GAME`, stop it and write the report without further
+checks.
+
+The current fixed launcher runs synthetic dispatch checks in `local` and synthetic process fixtures
+in `selftest`. These commands are incompatible with this policy: do not run them. A fixed-tools
+series is `BLOCKED` until the repository tools are adapted and versioned for this policy; never
+edit a copied tool or pretend that unperformed checks passed.
+
 ## Stage order
 
 | Stage | File | Gate |
 | --- | --- | --- |
 | 00 | [Run scope, isolation, dependencies](docs/stages/00-run-scope.md) | isolated run directory, fresh lockfile, series key recorded |
-| 01 | [Tools and tool policy](docs/stages/01-tools.md) | fixed tools copied, hash recorded, `launcher.cjs selftest` exits `0` |
+| 01 | [Tools and tool policy](docs/stages/01-tools.md) | compatible fixed tools copied and hash recorded |
 | 02 | [Scaffold and the 17 listings](docs/stages/02-scaffold.md) | 17/17 listings, `package-lock.json`, typecheck `0` |
 | 03 | [Crypto gate](docs/stages/03-crypto.md) | `self-tests: 12/12`, typecheck `0`, no sockets |
-| 04 | [Network layer, FSMs, entry point](docs/stages/04-fsm.md) | typecheck `0`, build `0`, socket-free dispatch passes |
+| 04 | [Network layer, FSMs, entry point](docs/stages/04-fsm.md) | typecheck `0`, build `0` |
 | 05 | [Local acceptance](docs/stages/05-local-acceptance.md) | `evidence/local.json` is `PASS` |
 | 06 | [One independent pre-network review](docs/stages/06-review.md) | `evidence/review.json` matches the current fingerprint |
-| 07 | [Live acceptance and retries](docs/stages/07-live.md) | both live runs and at least one ping reply |
+| 07 | [Live acceptance and retries](docs/stages/07-live.md) | one live run reaches `IN_GAME` |
 | 08 | [Report and verdict](docs/stages/08-report.md) | `RUN_REPORT.md` complete; `.env` and Git preserved |
 
 In Lite, do not launch `crypto-porter`, `fsm-builder`, or `run-debugger` as required roles. The
@@ -83,19 +107,17 @@ policies and environments. Report each mode's `PASS`, `FAIL`, and `BLOCKED` coun
 time, time per stage, review findings, and retry counts. Keep the exact acceptance criteria and
 report live branches the server did not exercise.
 
-For a fixed series, tool preparation time is copy plus selftest. For a generated series,
+For a fixed series, tool preparation time covers copying and permitted verification. For a generated series,
 tool-authoring time runs from the first prompt to the verified tool. Never mix `fixed` and
 `generated` in one median.
 
 ## Verdicts
 
-- `PASS`: all checks and handoffs required by the selected mode and scope passed. Both live runs
-  and at least one observed ping reply across them are required in all new-client modes and
-  in Existing client review when live checks are in scope. For an offline-only Existing client
-  review, `PASS` requires completion of the review and all applicable local checks.
-- `FAIL`: an in-scope implementation defect or a deviation from the applicable workflow remains
-  after fixes.
+- `PASS`: all checks and handoffs required before networking passed, and one live run reached
+  `IN_GAME`. Stop the live client after entry, perform no further checks, and write the report.
+  This also applies to Existing client review when live checks are in scope. For an offline-only
+  Existing client review, `PASS` requires completion of the review and applicable local checks.
+- `FAIL`: the configured server is unreachable or does not respond, or an in-scope implementation
+  defect or a deviation from the applicable workflow remains after fixes.
 - `BLOCKED`: an external prerequisite prevents completion of a required check or handoff. Examples
-  include an unavailable authorized server, missing required settings, evidence that the server
-  sent no pings in either completed live run, or unavailable subagent tooling for the required
-  independent review. Report the stages already verified and name the prerequisite.
+  include missing required settings, incompatible fixed tools, or unavailable subagent tooling for the required independent review. Report the stages already verified and name the prerequisite.

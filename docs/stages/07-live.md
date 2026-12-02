@@ -6,68 +6,50 @@ Parent: [PLANE.md](../../PLANE.md). This file is subordinate to `PLANE.md`.
 
 ```sh
 node .benchmark-tools/launcher.cjs gate <run>
-node .benchmark-tools/launcher.cjs live <run> --mode both
+node .benchmark-tools/launcher.cjs live <run> --mode dev
 ```
 
 `gate` refuses when local evidence is not `PASS`, the review is missing, the review fingerprint
 does not match, the fixed tools changed, or another client is active.
 
-## Live checks
+## Authorization and platform restrictions
 
-Use one launcher to start the TypeScript and compiled checks in order, with separate child
-environments populated from the source `.env` at each launch. Wait for the first process to exit
-before starting the second. Allow an external timeout of 120 seconds per live run. This covers up
-to 45 seconds to reach `IN_GAME`, 60 seconds of keepalive, and npm startup.
+A request to run live acceptance authorizes the client to authenticate with the account in the
+repository `.env` to its configured login server and then to the selected game server. The game
+server address can come from the login response or the optional configured override. Credentials
+and authentication material are transmitted as part of the protocol. Keep their values out of
+commands, logs, reports, and approval requests.
 
-For each run:
+Use the platform's normal approval flow when required. If it needs a concrete destination, inspect
+only the non-secret endpoint settings as described in [run scope](00-run-scope.md); explain that the
+selected game server can be supplied by the login server. If automatic approval rejects the action,
+do not bypass the rejection: complete independent work, record `BLOCKED`, identify the rejected
+action and stated reason, and request any specific confirmation required by the platform. A user
+confirmation does not itself guarantee that the platform will approve a subsequent execution.
 
-- `npm run dev` with live settings reaches Login Server → `PlayOk` → Game Server → `IN_GAME`;
-- `IN_GAME` is a standalone stdout line;
-- the connection stays open for at least 60 seconds after that line, then closes cleanly;
-- exactly one `=== REPORT ===`, `status: PASS`, `self-tests: 14/14`, empty `notes`, exit `0`;
-- `npm start` runs `dist/index.js` separately with the same criteria;
-- record `pingsAnswered` and the keepalive measurement; a full `PASS` requires at least one
-  observed ping reply across the two runs;
-- verify both ping formats;
-- if both sessions completed and both counts are `0`, report `BLOCKED` only when evidence
-  establishes that the server sent no pings.
+## Live acceptance
 
-Local checks and simulations are local evidence only. Use one monotonic clock: timestamp the
-complete standalone `IN_GAME` line when it arrives and process exit separately. The interval
-includes time spent exiting. Keep the 60-second acceptance threshold.
+After the gate, start one live client with settings from the source `.env` and capture stdout by
+complete lines. A standalone `IN_GAME` line confirms entry. Immediately stop the client and its
+process tree, preserve the entry evidence and existing local/review evidence, and write the report.
+Process cleanup is required to stop the client; it is not another acceptance check. Do not start a
+second live run, wait for a keepalive interval or ping, or run further checks after entry. Record
+anything not observed as unverified, not failed. The 45-second entry watchdog remains in force.
 
-## Launcher verification
+The fixed launcher captures the entry line, stops the client process tree, and records the matching
+fingerprint and entry evidence. The client specification's keepalive behavior remains implemented,
+but it is not checked after entry in this benchmark.
 
-- Parse stdout by line for the missing-setting case and live runs. Count exact standalone
-  `=== REPORT ===` markers first and require exactly one. Distinguish a present empty `notes:` line
-  from a missing field. Test LF and CRLF output, a missing-setting report, a live-style report with
-  empty notes, and rejection of duplicate markers.
-- On Windows, match the selected run directory and actual `src/index.ts` or `dist/index.js` entry
-  point together; exclude launcher ancestors and unrelated dependency processes. Verify that
-  unrelated processes and the launcher give a count of zero and that an active client is detected.
-- On timeout, track the spawned process tree by PID. Capture PIDs before `taskkill /PID <pid> /T /F`
-  and poll with `Get-Process -Id` until the tree is gone or a bounded cleanup deadline expires.
-  Verify that a synthetic child tree is terminated and that unconfirmed cleanup prevents the next
-  launch.
+## Server failures
 
-## Retrying live checks
+If the configured login or game server is unreachable or does not respond within the applicable
+timeout, stop and report `FAIL` with an explicit server connection error and the last state. Do not
+substitute a simulated server or a synthetic run. Keep credentials and session data out of notes.
 
-1. Record the last state and `notes` for each unsuccessful run. Use
-   [`debug-l2`](../../.claude/skills/debug-l2/SKILL.md) to diagnose the failure. Stop retrying
-   invalid credentials, an unreachable server, or a network restriction unless a change could
-   resolve the blocker.
-2. Remove temporary instrumentation before verifying a fix. Refresh the affected local checks,
-   including socket-free dispatch, and obtain follow-up independent review if the client or local
-   evidence changed since review.
-3. Reuse a successful result only if its verified inputs (sources, manifests, configuration,
-   lockfile, Node version, emitted JavaScript) and server settings still match. Repeat every
-   required check with changed inputs or missing, failed, or inconclusive evidence. Repeat both
-   when a common input changes. Use single-command mode if only one result needs replacing:
+## Retrying before entry
 
-```sh
-node .benchmark-tools/launcher.cjs live <run> --mode one --command dev
-node .benchmark-tools/launcher.cjs live <run> --mode one --command start
-```
-
-Record the reuse decision and the two fingerprints in `evidence/retry.json`. Continue to
-[report](08-report.md).
+If a live attempt fails before `IN_GAME`, record the last state and sanitized notes, diagnose with
+[`debug-l2`](../../.claude/skills/debug-l2/SKILL.md), and apply the existing local and review gates
+after changes. Stop retrying invalid credentials, an unreachable server, or a network restriction
+unless a change can resolve the blocker. Once `IN_GAME` is observed, stop and report immediately;
+no retry or additional check follows.

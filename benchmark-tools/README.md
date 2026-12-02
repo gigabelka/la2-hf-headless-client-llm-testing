@@ -22,7 +22,7 @@ node launcher.cjs selftest
 node launcher.cjs prepare <run-dir> --cache cold-online|seeded-offline
 node launcher.cjs local <run-dir>
 node launcher.cjs gate <run-dir>
-node launcher.cjs live <run-dir> --mode both|dev|start|one [--command dev|start]
+node launcher.cjs live <run-dir> --mode dev|one [--command dev]
 node launcher.cjs fingerprint <run-dir>
 
 node import-check.mjs <run-dir>
@@ -38,9 +38,9 @@ node seed-cache.cjs ensure <repo-root>
   overwrites. Comparison normalizes only CRLF to LF. It never prints listing bodies.
 - `launcher.cjs` runs one monotonic clock per stage. Live runs use a 120-second external deadline,
   read the source `.env` at each launch, inject only client settings, clear inherited `L2_*`
-  values, preserve the absence of `L2_GAME_IP`, parse exactly one `=== REPORT ===`, and write
-  redacted evidence. On timeout it kills the process tree and refuses the next launch until cleanup
-  is confirmed.
+  values, preserve the absence of `L2_GAME_IP`, stop the process tree upon a complete standalone
+  `IN_GAME` line, and write redacted entry evidence. On timeout it kills the process tree and
+  confirms cleanup.
 - `import-check.mjs` parses emitted `dist/**/*.js` with the TypeScript compiler API and verifies
   every relative module specifier.
 - `dispatch.mjs` runs the compiled client under `net-shim.mjs` with synthetic login/game frames.

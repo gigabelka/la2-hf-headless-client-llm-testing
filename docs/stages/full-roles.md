@@ -25,8 +25,8 @@ Run stages that edit files sequentially. The debugger and orchestrator use the t
 only one live client at a time. The orchestrator records which role ran, what it delivered, and how
 the result was verified.
 
-After the FSM handoff, the orchestrator runs local acceptance and applicable socket-free dispatch
-checks, then supplies the results for independent review. The reviewer checks that the results
+After the FSM handoff, the orchestrator runs the permitted local checks without synthetic protocol
+sessions, then supplies the results for independent review. The reviewer checks that the results
 cover the current code. The debugger verifies that the review and local results match the final
 client, then runs live acceptance. Follow [Retrying live checks](07-live.md#retrying-live-checks)
 for follow-up runs.

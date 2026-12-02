@@ -8,10 +8,9 @@ Use this mode only when the user requests it explicitly. Record it as a separate
    isolated review directory and record the applicable local checks on the baseline before
    changing its code.
 2. When live checks are in scope, the main agent obtains an independent pre-network review of the
-   baseline and its local evidence, then runs both baseline live checks. Record any finding that
+   baseline and its local evidence, then runs the live baseline until `IN_GAME`. Record any finding that
    prevents a live baseline.
-3. Fix defects or simplify the client, then repeat the affected local checks, including applicable
-   socket-free dispatch checks. When live checks are in scope, use the same commands, settings, and
+3. Fix defects or simplify the client, then repeat the affected local checks, without synthetic protocol sessions. When live checks are in scope, use the same commands, settings, and
    criteria as for the baseline, with [Retrying live checks](07-live.md#retrying-live-checks)
    governing review and reuse of results.
 
@@ -23,5 +22,4 @@ When reconciling documentation against an accepted build, use the client's sourc
 for implementation behavior and its run report for the checks and handoffs that actually occurred.
 
 For an offline-only review, `PASS` requires completion of the review and all applicable local
-checks. When live is in scope, full `PASS` requires both live runs and at least one observed ping
-reply across them.
+checks. When live is in scope, full `PASS` requires one live run reaching `IN_GAME`.

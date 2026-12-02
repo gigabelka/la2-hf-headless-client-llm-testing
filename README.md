@@ -10,7 +10,7 @@
 
 - По умолчанию действует **From Scratch Lite** с одним исполнителем, фиксированными версионированными инструментами, автоматическими проверками и одним независимым ревью. Режим с генерацией инструментов (`tool-policy: generated`) — контрольный и относится к отдельной серии. Для полной цепочки субагентов запросите **From Scratch**. Результаты режимов сравнивайте по [правилам эксперимента](PLANE.md#comparing-the-modes).
 - В `main` лежат материалы бенчмарка. Новый клиент и кеш npm размещаются в отдельном каталоге прогона. [Порядок этапов](PLANE.md#stage-order) · [Подготовка каркаса](docs/stages/02-scaffold.md)
-- По умолчанию агент копирует [`benchmark-tools/`](benchmark-tools/README.md) в каталог прогона и запускает `launcher.cjs selftest`. Инструмент приёмки последовательно запускает `npm run dev` и `npm start` на разрешённом сервере. [Политика инструментов](docs/stages/01-tools.md) · [Критерии приёмки](docs/stages/05-local-acceptance.md)
+- По умолчанию агент копирует [`benchmark-tools/`](benchmark-tools/README.md) в каталог прогона и запускает `launcher.cjs selftest`. Live client command: `npm run dev`. [Политика инструментов](docs/stages/01-tools.md) · [Критерии приёмки](docs/stages/05-local-acceptance.md)
 - Не читайте листинги вручную: `listings.cjs extract` пишет 17 файлов из `docs/spec/`.
 - Для одного самостоятельного запуска используйте [навык `run`](.claude/skills/run/SKILL.md#standalone-run).
 

@@ -7,20 +7,19 @@ Parent: [PLANE.md](../../PLANE.md). This file is subordinate to `PLANE.md`.
 Lite supports two tool policies:
 
 - `fixed` (default): copy [`benchmark-tools/`](../../benchmark-tools/README.md) verbatim to
-  `<run>/.benchmark-tools/`, record `tools-revision` and `tools-hash`, and run
-  `node .benchmark-tools/launcher.cjs selftest` before any client work. Use the supplied commands.
-  This policy measures implementation, review, and acceptance, not tool authoring.
+  `<run>/.benchmark-tools/`, record `tools-revision` and `tools-hash`, and use only commands
+  compatible with the server-only policy. The present `selftest` and `local` commands run
+  synthetic scenarios and must not be used; the fixed series is `BLOCKED` until tools are adapted.
 - `generated` (control): author and verify temporary tools from the prompts below inside the run.
   Record `tool-authoring-ms` separately.
 
-A fixed-tools run whose tool selftest fails is `BLOCKED` for this series. Do not edit the copied
-tool. Repair it in the repository, bump `VERSION`, and start a new series.
+Do not edit tools copied into a run. Adapt incompatible tools in the repository, bump `VERSION`,
+and start a new series.
 
 ## Fixed tool gate
 
 ```powershell
 Copy-Item -Recurse <repo-root>/benchmark-tools <run>/.benchmark-tools
-node <run>/.benchmark-tools/launcher.cjs selftest
 node <run>/.benchmark-tools/listings.cjs verify <repo-root>
 ```
 
@@ -80,9 +79,7 @@ Use this section only under `tool-policy: generated`. Under `fixed`, use the sup
 > environment, preserving the absence of optional settings. Capture complete stdout lines and
 > process exit with one monotonic clock. Enforce the external deadline and halt if process-tree
 > termination cannot be confirmed. Emit only allowlisted or redacted evidence required by the plan.
-> Verify the local and live orchestration with synthetic inputs, including a failed local check, a
-> timeout, stale local evidence, and a retry that runs only the requested command. Use actual
-> authorized server runs for live acceptance evidence.
+> Verify live orchestration on the authorized server; do not run synthetic scenarios.
 
 Keep generated tools and fixtures inside the isolated run. Record verification results and remove
 them before delivery.

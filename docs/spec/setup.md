@@ -129,7 +129,6 @@ l2-headless-client/
     "dev": "node --experimental-strip-types src/index.ts",
     "selftest": "node --experimental-strip-types src/selftest.ts",
     "build": "tsc",
-    "start": "node dist/index.js",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
@@ -155,7 +154,7 @@ l2-headless-client/
 > every relative source import** (`import { … } from "./Blowfish.ts"`). Node's ESM resolver requires
 > the file extension for these imports. `node:` specifiers keep no extension. `tsc` accepts the `.ts` specifiers
 > through `allowImportingTsExtensions` and rewrites them to `.js` in `dist/` through
-> `rewriteRelativeImportExtensions`, so `npm run build` + `npm start` keep working.
+> `rewriteRelativeImportExtensions`, so `npm run build` emits resolvable JavaScript imports.
 
 ### `tsconfig.json`
 

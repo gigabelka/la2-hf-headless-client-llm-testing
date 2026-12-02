@@ -7,7 +7,7 @@
       "file": "package.json",
       "group": "scaffold",
       "source": "docs/spec/setup.md",
-      "sha256": "24f43b0b6aaf035a4a5fd4e10eb7466556e3e89d834f04e3367c8d8596848f21"
+      "sha256": "9a9a0e4ac58a4115493d33ca03ffc0efb07d508272f9ebd16df8754eb6d6d993"
     },
     {
       "file": "tsconfig.json",

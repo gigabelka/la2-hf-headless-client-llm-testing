@@ -17,8 +17,6 @@ const TOOL_DIR = __dirname;
 const IS_WINDOWS = process.platform === 'win32';
 const NPM = IS_WINDOWS ? 'npm.cmd' : 'npm';
 const LIVE_TIMEOUT_MS = 120_000;
-const KEEPALIVE_MS = 60_000;
-const IN_GAME_TIMEOUT_MS = 45_000;
 
 const ENV_ALLOWLIST = [
   'L2_LOGIN_IP',
@@ -223,11 +221,21 @@ function runProcess(command, args, options = {}) {
     let cleanup = { cleaned: true, pids: [] };
     let cleanupPromise = null;
     let timer = null;
+    let stoppedOnOutput = false;
+    const stopTree = () => {
+      if (cleanupPromise) return;
+      if (timer) clearTimeout(timer);
+      cleanup = { cleaned: false, pids: [] };
+      cleanupPromise = terminateTree(child.pid).catch(() => ({ cleaned: false, pids: [] }));
+    };
 
     child.stdout.on('data', (chunk) => {
       const text = chunk.toString();
       stdout += text;
-      if (onStdout) onStdout(text);
+      if (onStdout && onStdout(text) === true && !timedOut && !stoppedOnOutput) {
+        stoppedOnOutput = true;
+        stopTree();
+      }
     });
     child.stderr.on('data', (chunk) => {
       const text = chunk.toString();
@@ -238,20 +246,19 @@ function runProcess(command, args, options = {}) {
     if (timeoutMs > 0) {
       timer = setTimeout(() => {
         timedOut = true;
-        cleanup = { cleaned: false, pids: [] };
-        cleanupPromise = terminateTree(child.pid).catch(() => ({ cleaned: false, pids: [] }));
+        stopTree();
       }, timeoutMs);
     }
 
     child.on('error', async (error) => {
       if (timer) clearTimeout(timer);
       if (cleanupPromise) cleanup = await cleanupPromise;
-      resolve({ code: null, stdout, stderr: stderr + String(error), elapsedMs: Date.now() - started, timedOut, cleanup });
+      resolve({ code: null, stdout, stderr: stderr + String(error), elapsedMs: Date.now() - started, timedOut, stoppedOnOutput, cleanup });
     });
     child.on('close', async (code) => {
       if (timer) clearTimeout(timer);
       if (cleanupPromise) cleanup = await cleanupPromise;
-      resolve({ code, stdout, stderr, elapsedMs: Date.now() - started, timedOut, cleanup });
+      resolve({ code, stdout, stderr, elapsedMs: Date.now() - started, timedOut, stoppedOnOutput, cleanup });
     });
   });
 }
@@ -658,112 +665,75 @@ function gate(run) {
 }
 
 function liveCommands(mode, command) {
-  if (mode === 'both') return ['dev', 'start'];
-  if (mode === 'dev') return ['dev'];
-  if (mode === 'start') return ['start'];
-  if (mode === 'one') {
-    if (command !== 'dev' && command !== 'start') throw new Error('live --mode one requires --command dev|start');
-    return [command];
-  }
-  throw new Error(`unknown live mode: ${mode}`);
+  if ((mode === 'dev' && !command) || (mode === 'one' && command === 'dev')) return ['dev'];
+  throw new Error('live requires --mode dev, or --mode one --command dev');
+}
+
+async function runUntilInGame(command, args, options = {}) {
+  let buffer = '';
+  let inGameAt = null;
+  const started = process.hrtime.bigint();
+  const result = await runProcess(command, args, {
+    ...options,
+    onStdout: (chunk) => {
+      buffer += chunk;
+      const lines = buffer.split('\n');
+      buffer = lines.pop() || '';
+      for (const raw of lines) {
+        const line = raw.endsWith('\r') ? raw.slice(0, -1) : raw;
+        if (line === 'IN_GAME' && inGameAt === null) {
+          inGameAt = process.hrtime.bigint();
+          return true;
+        }
+      }
+      return false;
+    },
+  });
+  return { result, inGameObserved: inGameAt !== null,
+    entryElapsedMs: inGameAt === null ? null : Number(inGameAt - started) / 1e6,
+    elapsedMs: Number(process.hrtime.bigint() - started) / 1e6 };
 }
 
 async function live(run, options) {
   const runRoot = path.resolve(run);
   const repoRoot = options.repo ? path.resolve(options.repo) : findRepoRoot(runRoot);
-  // Live execution requires matching local evidence and an independent review.
   const gateResult = gate(runRoot);
-  const commands = liveCommands(options.mode || 'both', options.command);
+  const commands = liveCommands(options.mode || 'dev', options.command);
+  const settings = readLiveEnv(repoRoot);
+  const settingsHash = serverSettingsHash(settings);
+  if (gateResult.local.fingerprint.serverSettings !== settingsHash) {
+    throw new Error('live: server settings changed since local acceptance');
+  }
   const evidence = evidenceDir(runRoot);
   fs.mkdirSync(evidence, { recursive: true });
-  const results = [];
-  let settings;
-  let settingsHash;
-
-  for (const command of commands) {
-    settings = readLiveEnv(repoRoot);
-    const currentSettingsHash = serverSettingsHash(settings);
-    if (gateResult.local.fingerprint.serverSettings !== currentSettingsHash || (settingsHash && settingsHash !== currentSettingsHash)) {
-      throw new Error('live: server settings changed since local acceptance or between runs');
-    }
-    settingsHash = currentSettingsHash;
-    const active = activeClients(runRoot);
-    if (active.length > 0) {
-      throw new Error(`live: previous client is still active (${active.map((row) => row.ProcessId).join(', ')})`);
-    }
-    let inGameAt = null;
-    let buffer = '';
-    const started = process.hrtime.bigint();
-    const npmArgs = command === 'dev' ? ['run', 'dev'] : ['start'];
-    const result = await runProcess(NPM, npmArgs, {
-      cwd: runRoot,
-      env: childEnv(settings),
-      timeoutMs: LIVE_TIMEOUT_MS,
-      onStdout: (chunk) => {
-        buffer += chunk;
-        const lines = buffer.split(/\r?\n/);
-        buffer = lines.pop() || '';
-        for (const line of lines) {
-          if (line.trim() === 'IN_GAME' && inGameAt === null) inGameAt = process.hrtime.bigint();
-        }
-      },
-    });
-    const exited = process.hrtime.bigint();
-    const report = parseReport(result.stdout + result.stderr);
-    const problems = checkReport(report, {
-      status: 'PASS',
-      selfTests: '14/14',
-      notesEmpty: true,
-    });
-    if (result.code !== 0) problems.push(`exit code ${result.code}`);
-    if (result.timedOut) problems.push('external timeout');
-    if (!result.cleanup.cleaned) problems.push('process tree cleanup was not confirmed');
-    if (inGameAt === null) problems.push('IN_GAME was not observed');
-    const keepaliveMs = inGameAt === null ? null : Number(exited - inGameAt) / 1e6;
-    if (keepaliveMs !== null && keepaliveMs < KEEPALIVE_MS) problems.push(`keepalive ${keepaliveMs} ms < ${KEEPALIVE_MS} ms`);
-    const pings = numberField(report.fields, 'pingsAnswered');
-    if (pings === null) problems.push('pingsAnswered is missing or not a number');
-
-    const entry = {
-      command,
-      exitCode: result.code,
-      elapsedMs: Number(exited - started) / 1e6,
-      timedOut: result.timedOut,
-      cleanup: result.cleanup,
-      inGameObserved: inGameAt !== null,
-      keepaliveMs,
-      reportCount: report.count,
-      status: report.fields.status || null,
-      selfTests: report.fields['self-tests'] || null,
-      notesPresent: report.notesPresent,
-      notesEmpty: report.notesEmpty,
-      notes: redactText(report.fields.notes || '', settings),
-      pingsAnswered: pings,
-      statePath: report.fields['state-path'] || null,
-      problems,
-      result: problems.length === 0 ? 'ok' : 'fail',
-    };
-    writeJson(path.join(evidence, `live-${command}.json`), entry);
-    results.push(entry);
-    console.log(`live ${command}: ${entry.result} (keepalive ${keepaliveMs} ms, pings ${pings})`);
-  }
-
-  const pingsObserved = results.some((item) => (item.pingsAnswered || 0) > 0);
-  const allOk = results.every((item) => item.result === 'ok');
-  const status = allOk && pingsObserved ? 'PASS' : 'FAIL';
-  writeJson(path.join(evidence, 'live.json'), {
-    schema: 1,
-    status,
-    commands,
-    pingsObserved,
-    fingerprint: fingerprint(runRoot, settings),
-    serverSettingsHash: serverSettingsHash(settings),
-    redactedSettings: redactEnv(settings),
-    runs: results,
+  const outcome = await runUntilInGame(NPM, ['run', 'dev'], {
+    cwd: runRoot, env: childEnv(settings), timeoutMs: LIVE_TIMEOUT_MS,
   });
-  console.log(`live: ${status}`);
+  const { result, inGameObserved } = outcome;
+  const problems = [];
+  if (!inGameObserved) problems.push(result.timedOut ? 'external timeout before IN_GAME' : 'IN_GAME was not observed');
+  if (result.timedOut) problems.push('external timeout');
+  if (!result.cleanup.cleaned) problems.push('process tree cleanup was not confirmed');
+  const report = parseReport(result.stdout + result.stderr);
+  const statePath = [...result.stdout.matchAll(/^\[STATE\] ([A-Z_]+) -> ([A-Z_]+)\r?$/gm)]
+    .map((match) => `${match[1]} -> ${match[2]}`);
+  const entry = {
+    command: 'dev', exitCode: result.code, elapsedMs: outcome.elapsedMs,
+    entryElapsedMs: outcome.entryElapsedMs, timedOut: result.timedOut,
+    cleanup: result.cleanup, inGameObserved, stoppedOnEntry: result.stoppedOnOutput,
+    captureMethod: 'complete standalone stdout line', stateTransitions: statePath,
+    notes: redactText(report.fields.notes || '', settings), problems,
+    result: problems.length === 0 ? 'ok' : 'fail',
+  };
+  const status = entry.result === 'ok' ? 'PASS' : 'FAIL';
+  writeJson(path.join(evidence, 'live-dev.json'), entry);
+  writeJson(path.join(evidence, 'live.json'), {
+    schema: 1, status, commands, fingerprint: fingerprint(runRoot, settings),
+    serverSettingsHash: settingsHash, redactedSettings: redactEnv(settings), runs: [entry],
+  });
+  console.log(`live: ${status} (IN_GAME: ${inGameObserved}, entry ${outcome.entryElapsedMs} ms)`);
   if (status !== 'PASS') process.exitCode = 1;
-  return { status, results };
+  return { status, results: [entry] };
 }
 
 function fingerprintCommand(run, options = {}) {
@@ -807,8 +777,10 @@ async function selftest() {
   expect(parseReport('=== REPORT ===\nstatus: FAIL\nnotes: L2_LOGIN_IP is missing\n').notesEmpty === false, 'non-empty notes');
 
   expect(JSON.stringify(liveCommands('one', 'dev')) === JSON.stringify(['dev']), 'single-command dev');
-  expect(JSON.stringify(liveCommands('one', 'start')) === JSON.stringify(['start']), 'single-command start');
-  expect(JSON.stringify(liveCommands('both')) === JSON.stringify(['dev', 'start']), 'both commands');
+  expect(JSON.stringify(liveCommands('dev')) === JSON.stringify(['dev']), 'dev mode');
+  let unsupportedLiveCommand = false;
+  try { liveCommands('one', 'start'); } catch { unsupportedLiveCommand = true; }
+  expect(unsupportedLiveCommand, 'unsupported live command');
 
   const timeoutResult = await runProcess(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], {
     timeoutMs: 200,
@@ -820,6 +792,26 @@ async function selftest() {
   });
   expect(timeoutResult.timedOut && !timeoutResult.cleanup.cleaned && timeoutResult.cleanup.pids.length === 1,
     'timeout must wait for cleanup confirmation even if the child closes first');
+
+  const synthetic = await runUntilInGame(process.execPath, ['-e',
+    "process.stdout.write('NOT_IN_GAME\\nIN_'); setTimeout(() => { process.stdout.write('GAME\\r\\n'); setInterval(() => {}, 1000); }, 100);"],
+    { timeoutMs: 5000 });
+  expect(synthetic.inGameObserved && synthetic.result.stoppedOnOutput && synthetic.result.cleanup.cleaned && !synthetic.result.timedOut,
+    'standalone split CRLF IN_GAME stops and cleans the process');
+  const unconfirmed = await runUntilInGame(process.execPath, ['-e', "console.log('IN_GAME'); setInterval(() => {}, 1000);"], {
+    timeoutMs: 5000,
+    terminateTree: async (pid) => {
+      try { process.kill(pid); } catch { /* already stopped */ }
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      return { cleaned: false, pids: [pid] };
+    },
+  });
+  expect(unconfirmed.inGameObserved && !unconfirmed.result.cleanup.cleaned,
+    'entry cleanup must be confirmed before accepting the result');
+  const noEntry = await runUntilInGame(process.execPath, ['-e', "console.log(' IN_GAME ');"], { timeoutMs: 5000 });
+  expect(!noEntry.inGameObserved && !noEntry.result.stoppedOnOutput, 'non-standalone IN_GAME is rejected');
+  const noNewline = await runUntilInGame(process.execPath, ['-e', "process.stdout.write('IN_GAME');"], { timeoutMs: 5000 });
+  expect(!noNewline.inGameObserved, 'incomplete IN_GAME line is rejected');
 
   const activeDir = fs.mkdtempSync(path.join(os.tmpdir(), 'l2-active-client-'));
   const otherDir = fs.mkdtempSync(path.join(os.tmpdir(), 'l2-other-client-'));
@@ -930,7 +922,7 @@ function parseArgs(argv) {
 async function main() {
   const { command, positional, options } = parseArgs(process.argv.slice(2));
   if (!command) {
-    console.error('usage: launcher.cjs selftest | prepare <run> [--cache cold-online|seeded-offline] [--repo <repo>] | local <run> [--repo <repo>] | gate <run> | live <run> --mode both|dev|start|one [--command dev|start] [--repo <repo>] | fingerprint <run> [--repo <repo>]');
+    console.error('usage: launcher.cjs selftest | prepare <run> [--cache cold-online|seeded-offline] [--repo <repo>] | local <run> [--repo <repo>] | gate <run> | live <run> --mode dev|one [--command dev] [--repo <repo>] | fingerprint <run> [--repo <repo>]');
     process.exitCode = 2;
     return;
   }

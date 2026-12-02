@@ -26,7 +26,7 @@ and focuses manual review on behavior and mismatches.
 - Return findings in severity order with file and line, the requirement, and any missing evidence,
   or `no checklist violations`.
 - Persist the verdict verbatim in `evidence/review.json`, including the matching fingerprint.
-- Resolve findings, rerun `launcher local`, and obtain a new verdict bound to the new fingerprint.
+- Resolve findings, repeat permitted local checks, and obtain a new verdict bound to the new fingerprint.
 - `launcher gate` refuses a review whose fingerprint does not match the current client.
 
 If independent review is unavailable, report full acceptance as `BLOCKED`. Do not open sockets

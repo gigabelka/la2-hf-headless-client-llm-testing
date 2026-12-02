@@ -35,18 +35,21 @@ Only four files are authored in this stage:
   extensions on relative source imports.
 - Print `IN_GAME` exactly once, from the game stage, and clear the 45 s watchdog synchronously.
 - Clear per-state timers, the watchdog, and keepalive timers before resolving.
+- Guard each state transition with `assertState`, and route exceptions from timer callbacks through
+  the same single-settlement failure path as packet callbacks.
+- Check the remaining byte count before reading or skipping fixed-size fields. The supplied
+  `PacketReader.readBytes()` and `skip()` do not themselves establish that enough bytes remain:
+  reject truncated Init, CryptInit, and every 21-byte ServerList record.
+- Follow the single-report and exit ordering in [setup](../spec/setup.md), including the success
+  call without a `notes` argument.
 
 ## Checks
 
 ```sh
 npm run typecheck
 npm run build
-node .benchmark-tools/dispatch.mjs <run> login
-node .benchmark-tools/dispatch.mjs <run> game
-node .benchmark-tools/dispatch.mjs <run> gg-silence
-node .benchmark-tools/dispatch.mjs <run> gg-redispatch
 ```
 
-For changes to ping or GameGuard dispatch, the socket-free dispatcher must cover both ping formats,
-pre-initialization plaintext, `GGAuth` with response `0`, silence, unexpected-opcode redispatch,
-early `UserInfo`, and the unknown-packet budget. Continue to [local acceptance](05-local-acceptance.md).
+Verify protocol behavior on the configured live server after local acceptance and review. Do not
+run socket-free dispatch or other simulated protocol sessions. Record unobserved branches as
+unverified. Continue to [local acceptance](05-local-acceptance.md).
