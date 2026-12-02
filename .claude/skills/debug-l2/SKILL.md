@@ -26,29 +26,30 @@ you touch either:
 - `receiver.decrypt(sender.encrypt(x)).equals(x)` after initializing two `GameCrypt` instances,
   `sender` and `receiver`, with the same 8-byte key and `enable = true`.
 
-Use matching `12/12` evidence or run the no-socket suite with **`npm run selftest`**, including the
+Use matching `12/12` evidence or run the crypto gate with **`npm run selftest`**, including the
 KATs. A round-trip stays green under any symmetric transcription error, so a green round-trip next
 to a red KAT still needs investigation. Compare the code and test inputs with the listings and
 preserve the expected hex. Proceed to network diagnosis after all 12 checks pass.
 
-For a fixed-tool run, reproduce dispatch failures with
-`node .benchmark-tools/dispatch.mjs <run> login|game` before changing the client. It uses an
-in-memory socket and the same synthetic branches as local acceptance.
+For a fixed-tool run, do not use synthetic dispatch, a socket shim, or simulated frames. Reproduce
+protocol failures only against the configured live server, and report any branch the server did
+not exercise as unverified.
 
 ### 2. Instrument the failing transition
 
 Start with state, decoded opcode, and body length. If field bytes are needed, log only explicitly
-selected non-sensitive fields and compare them to the protocol reference. Inspect full packet
-layouts with synthetic inputs. Keep credentials, authentication payloads, session IDs, and crypto
-keys out of diagnostics and reports.
+selected non-sensitive fields and compare them to the protocol reference. Compare observed packet
+layouts with the protocol reference; do not manufacture synthetic frames for dispatch. Keep
+credentials, authentication payloads, session IDs, and crypto keys out of diagnostics and reports.
 
-If a socket-free login test stalls at `WAIT_INIT`, verify the
-[synthetic Init fixture](../../../docs/spec/fixtures.md) before changing the client.
+If a live attempt stalls at `WAIT_INIT`, inspect the real captured bytes and the unchanged Init KAT
+in `src/crypto/selfTests.ts`. Do not build or run a synthetic Init fixture.
 
 ### 3. Re-run
 
 Remove temporary instrumentation before verifying the fix. For a benchmark, report the confirmed
 cause, changed files, and verification evidence to the orchestrator for
-[Retrying live checks](../../../docs/stages/07-live.md#retrying-live-checks). For a standalone
-reproduction, run the applicable socket-free branch checks before using the
-[standalone run procedure](../run/SKILL.md#standalone-run) to verify a live fix.
+[Retrying before entry](../../../docs/stages/07-live.md#retrying-before-entry). For a standalone
+reproduction, run the applicable KAT/static checks before using the
+[standalone run procedure](../run/SKILL.md#standalone-run) to verify a live fix. Verify protocol
+behavior only on the live server.

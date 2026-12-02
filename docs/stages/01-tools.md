@@ -39,18 +39,13 @@ The fixed tools are:
 | `import-check.mjs` | Parses `dist/**/*.js` with the TypeScript compiler API and verifies every relative module specifier resolves to an existing file. |
 | `seed-cache.cjs` | Optional. Populates `<repo>/.benchmark-cache/npm`. |
 
-The server-only policy forbids running synthetic scenarios, so `local` and `launcher.cjs selftest`
-never invoke the tools below:
+No synthetic dispatch, socket shim, loader hook, or process-tree fixture ships with the harness
+(removed in tools `6.0.0`). A run that contains or invokes one is `BLOCKED`; never edit a copied
+tool and never claim an unperformed check passed. Protocol branches are verified only on the
+configured live server; branches the server does not exercise are reported unverified.
 
-| File | Contract |
-| --- | --- |
-| `dispatch.mjs` | Runs the compiled client under `net-shim.mjs` with synthetic frames. Covers `GGAuth` response `0`, silence, unexpected-opcode redispatch, early `UserInfo`, both ping formats, pre-initialization plaintext, and the unknown-packet budget. |
-| `net-shim.mjs` | Replaces `node:net` with an in-memory socket and counts real connection attempts. |
-| `no-socket.mjs` | Loader hook for the missing-setting case; any real connect throws and is recorded. |
-| `tree-fixture.cjs` | Spawns a synthetic process tree and proves timeout cleanup. |
-
-Evidence schema (schema 1): `evidence/local.json` contains `toolPolicy`, `toolsHash`,
-`cachePolicy`, `fingerprint` (`sources`, `manifest`, `lockfile`, `dist`, `serverSettings`),
+Evidence schema (schema 1): `evidence/local.json` contains `toolPolicy`, `toolsRevision`,
+`toolsHash`, `cachePolicy`, `fingerprint` (`sources`, `manifest`, `dist`, `serverSettings`),
 `checks[]` (`name`, `command`, `exitCode`, `elapsedMs`, `result`), and `status`.
 `evidence/review.json` contains the reviewer, the matching fingerprint, the verdict, and findings.
 Evidence never contains values from `.env`; the launcher replaces secret values with `***`.
@@ -79,9 +74,12 @@ Use this section only under `tool-policy: generated`. Under `fixed`, use the sup
 > modes. Invoke the selected platform's npm commands from the isolated run. Follow
 > [Acceptance checks](05-local-acceptance.md) and [Launcher verification](07-live.md#launcher-verification).
 > For the missing-setting test, clear inherited client settings, prevent local env-file loading,
-> and detect any attempted client socket connection. Bind successful local results to the checked
-> sources, manifests, configuration, Node version, and emitted JS. Require matching local results
-> and the orchestrator's confirmation of independent review before live execution.
+> and confirm the client exits non-zero with a sanitized `notes` value naming the missing setting
+> before any connection is opened; support the ordering by static inspection. Do not add a
+> socket-detection loader hook, synthetic frames, or a simulated server. Bind successful local
+> results to the checked sources, manifests, configuration, Node version, and emitted JS. Require
+> matching local results and the orchestrator's confirmation of independent review before live
+> execution.
 >
 > Read the source `.env` at each live launch and inject only client settings into the child
 > environment, preserving the absence of optional settings. Capture complete stdout lines and
@@ -89,5 +87,5 @@ Use this section only under `tool-policy: generated`. Under `fixed`, use the sup
 > termination cannot be confirmed. Emit only allowlisted or redacted evidence required by the plan.
 > Verify live orchestration on the authorized server; do not run synthetic scenarios.
 
-Keep generated tools and fixtures inside the isolated run. Record verification results and remove
-them before delivery.
+Keep generated tools inside the isolated run. Record verification results and remove them before
+delivery.

@@ -25,6 +25,10 @@ incompatible with the server-only policy: do not invoke it and mark the series `
 | Build | `npm run build` exits `0` and emits `dist/index.js`; every relative module specifier in emitted JavaScript resolves to an existing `.js` file, inspected as syntax nodes. |
 | Listing comparison | `listings.cjs compare` reports `17/17` with no duplicate or missing headings after CRLF normalization. |
 
+`12/12` is the only self-test count required before networking. `14/14`, ping handling, and
+keepalive are standalone-run observations; benchmark acceptance stops at `IN_GAME` and records
+them as unverified.
+
 ## Evidence
 
 `evidence/local.json` must contain the tool policy, tools hash, cache policy, fingerprint, the

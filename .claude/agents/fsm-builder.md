@@ -17,7 +17,7 @@ before implementing in the assigned run directory.
 3. Run `npm run typecheck` and `npm run build`. Hand off when both exit 0 and the client has one
    entry point and one final report.
 
-Return changed paths, command results, timings, and unresolved findings. The orchestrator picks up
-local acceptance and socket-free dispatch checks at the FSM handoff. For a dispatch failure at
-`WAIT_INIT`, verify the [synthetic fixture](../../docs/spec/fixtures.md) before attributing the
-failure to the FSM.
+Return changed paths, command results, timings, and unresolved findings. The orchestrator runs
+local static and compile checks at the FSM handoff. Protocol behavior is verified on the configured
+live server; report branches the server did not exercise as unverified. Do not run socket-free
+dispatch or synthetic fixtures.

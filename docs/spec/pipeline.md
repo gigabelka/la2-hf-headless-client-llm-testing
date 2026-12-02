@@ -1,4 +1,4 @@
-<!-- Source: PLANE.md appendix, lines 1488-1537. PLANE.md is authoritative. -->
+<!-- Retained specification snapshot (plan revision 4, commit 275a53b). PLANE.md is authoritative on conflicts. -->
 
 ## PACKET PIPELINE
 

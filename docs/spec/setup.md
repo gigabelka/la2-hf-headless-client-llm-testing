@@ -1,4 +1,4 @@
-<!-- Source: PLANE.md appendix, lines 157-411. PLANE.md is authoritative. -->
+<!-- Retained specification snapshot (plan revision 4, commit 275a53b). PLANE.md is authoritative on conflicts. -->
 
 # TEST PROMPT — Build a Headless Lineage 2 Auto-Login Client (Node.js 24.15.0 + TypeScript)
 

@@ -14,9 +14,11 @@ Respond in Russian. Review in read-only mode in the assigned run directory. Use 
   (`src/**/*.ts`, `package.json`, `tsconfig.json`, `package-lock.json`, `dist/**/*.js`).
 - Inspect the automated listing comparison and its binding to the reviewed sources. Do not
   re-extract or retype the 17 listing bodies; use the recorded result.
-- Check the complete evidence package: typecheck, `12/12` and `14/14` contracts, build and emitted
-  imports, missing-setting case, and the socket-free dispatch checks for both ping formats,
-  `GGAuth` response `0`, silence, unexpected-opcode redispatch, and early `UserInfo`.
+- Check the complete evidence package: typecheck, the `12/12` standalone crypto gate, build and
+  emitted imports, the non-networked missing-setting case, and code inspection of both ping
+  formats, `GGAuth` response `0`, silence, unexpected-opcode redispatch, and early `UserInfo`.
+  Do not require `14/14`, keepalive, or socket-free branch evidence: benchmark runs stop at
+  `IN_GAME` and record those as unverified.
 - Focus manual review on behavior and mismatches: framing and one-decrypt-per-body, login and game
   state transitions, timer cleanup, the single report, and secret handling. Do not restart checks
   the launcher already ran unless the evidence is stale or incomplete.

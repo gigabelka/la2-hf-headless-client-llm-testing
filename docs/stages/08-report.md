@@ -16,7 +16,9 @@ Save `RUN_REPORT.md` in the run directory. Include:
 - wall-time breakdown into dependency installation, tool preparation/authoring, local checks,
   review and handoff wait, each live run, and retries; label overlapping timings;
 - for each attempted live run: state path, entry observation and capture method, and any redacted
-  notes available before entry; label keepalive and ping behavior unverified if not observed;
+  notes available before entry; record `12/12` as local evidence and do not claim `14/14`, ping
+  replies, or keepalive unless a standalone run observed them — label them unverified in a
+  benchmark run;
 - `tool-preparation-ms` (copy plus permitted verification) and `tool-authoring-ms` (`0` under fixed);
 - the review verdict and its matching fingerprint;
 - which checks were repeated and why;

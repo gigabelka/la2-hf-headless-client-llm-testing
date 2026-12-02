@@ -28,7 +28,7 @@ const ENV_ALLOWLIST = [
   'L2_PROTOCOL',
 ];
 const SECRET_KEYS = new Set(['L2_USERNAME', 'L2_PASSWORD']);
-const SERVER_KEYS = ['L2_LOGIN_IP', 'L2_LOGIN_PORT', 'L2_GAME_PORT', 'L2_SERVER_ID', 'L2_CHAR_SLOT', 'L2_PROTOCOL'];
+const SERVER_KEYS = ['L2_LOGIN_IP', 'L2_LOGIN_PORT', 'L2_GAME_PORT', 'L2_GAME_IP', 'L2_SERVER_ID', 'L2_CHAR_SLOT', 'L2_PROTOCOL'];
 
 function sha256(text) {
   return crypto.createHash('sha256').update(text, 'utf8').digest('hex');
@@ -122,7 +122,6 @@ function serverSettingsHash(settings) {
   for (const key of SERVER_KEYS) {
     parts.push(`${key}=${Object.prototype.hasOwnProperty.call(settings, key) ? settings[key] : ''}`);
   }
-  parts.push(`L2_GAME_IP=${Object.prototype.hasOwnProperty.call(settings, 'L2_GAME_IP') ? 'set' : 'unset'}`);
   return sha256(parts.join('\n'));
 }
 
@@ -369,6 +368,28 @@ function toolsHash(run) {
   return hashFileList(dir, files);
 }
 
+function readToolsRevision(run) {
+  const file = path.join(path.resolve(run), '.benchmark-tools', 'VERSION');
+  if (!fs.existsSync(file)) throw new Error(`tools VERSION not found: ${file}`);
+  const value = readText(file).trim();
+  if (!value) throw new Error(`tools VERSION is empty: ${file}`);
+  return value;
+}
+
+// The run copy must match the repository tools revision; a mismatch means the copy was
+// edited or a new tools revision shipped without a fresh run.
+function assertToolsRevision(run, repoRoot) {
+  const runRevision = readToolsRevision(run);
+  const repoVersionFile = path.join(repoRoot, 'benchmark-tools', 'VERSION');
+  if (fs.existsSync(repoVersionFile)) {
+    const repoRevision = readText(repoVersionFile).trim();
+    if (repoRevision && repoRevision !== runRevision) {
+      throw new Error(`tools revision mismatch: run ${runRevision}, repository ${repoRevision}`);
+    }
+  }
+  return runRevision;
+}
+
 function evidenceCheck(checks) {
   return checks.every((check) => check.result === 'ok');
 }
@@ -389,6 +410,7 @@ async function prepare(run, options) {
   const repoRoot = options.repo ? path.resolve(options.repo) : findRepoRoot(runRoot);
   const tools = path.join(runRoot, '.benchmark-tools');
   if (!fs.existsSync(tools)) throw new Error(`fixed tools not found in ${tools}`);
+  const toolsRevision = assertToolsRevision(runRoot, repoRoot);
   const listings = path.join(tools, 'listings.cjs');
   const cachePolicy = options.cache || 'cold-online';
   const evidence = evidenceDir(runRoot);
@@ -448,6 +470,8 @@ async function prepare(run, options) {
   const prepareEnded = Date.now();
   const evidenceValue = {
     schema: 1,
+    toolsRevision,
+    toolsHash: toolsHash(runRoot),
     cachePolicy: fallbackToOnline ? 'cold-online' : cachePolicy,
     seeded,
     fallbackToOnline,
@@ -482,6 +506,8 @@ async function local(run, options = {}) {
   const runRoot = path.resolve(run);
   const repoRoot = options.repo ? path.resolve(options.repo) : findRepoRoot(runRoot);
   const tools = path.join(runRoot, '.benchmark-tools');
+  if (!fs.existsSync(tools)) throw new Error(`fixed tools not found in ${tools}`);
+  const toolsRevision = assertToolsRevision(runRoot, repoRoot);
   const evidence = evidenceDir(runRoot);
   fs.mkdirSync(evidence, { recursive: true });
   const checks = [];
@@ -518,6 +544,7 @@ async function local(run, options = {}) {
     schema: 1,
     toolPolicy: 'fixed',
     cachePolicy: fs.existsSync(path.join(evidence, 'prepare.json')) ? readJson(path.join(evidence, 'prepare.json')).cachePolicy : 'unknown',
+    toolsRevision,
     toolsHash: toolsReport,
     fingerprint: fp,
     checks,
@@ -609,6 +636,9 @@ function gate(run) {
   const review = readJson(reviewPath);
   if (localValue.status !== 'PASS') throw new Error(`gate: local status is ${localValue.status}`);
   if (localValue.toolsHash !== toolsHash(runRoot)) throw new Error('gate: fixed tools changed after local acceptance');
+  if (localValue.toolsRevision !== readToolsRevision(runRoot)) {
+    throw new Error('gate: tools revision changed after local acceptance');
+  }
   if (JSON.stringify(localValue.fingerprint) !== JSON.stringify(review.fingerprint)) {
     throw new Error('gate: review fingerprint does not match local evidence');
   }
@@ -713,6 +743,7 @@ function fingerprintCommand(run, options = {}) {
   const settings = readLiveEnv(repoRoot);
   const value = {
     ...fingerprint(runRoot, settings),
+    toolsRevision: readToolsRevision(runRoot),
     toolsHash: toolsHash(runRoot),
   };
   console.log(JSON.stringify(value, null, 2));
@@ -789,13 +820,38 @@ async function selftest() {
     fs.rmSync(envDir, { recursive: true, force: true });
   }
 
+  const baseSettings = {
+    L2_LOGIN_IP: '127.0.0.1',
+    L2_LOGIN_PORT: '2106',
+    L2_GAME_PORT: '7777',
+    L2_SERVER_ID: '2',
+    L2_CHAR_SLOT: '0',
+    L2_PROTOCOL: '267',
+  };
+  expect(
+    serverSettingsHash(baseSettings) !== serverSettingsHash({ ...baseSettings, L2_GAME_IP: '10.0.0.5' }),
+    'game ip presence changes settings hash',
+  );
+  expect(
+    serverSettingsHash({ ...baseSettings, L2_GAME_IP: '10.0.0.5' })
+      !== serverSettingsHash({ ...baseSettings, L2_GAME_IP: '10.0.0.6' }),
+    'game ip value changes settings hash',
+  );
+  expect(
+    serverSettingsHash({ ...baseSettings, L2_GAME_IP: '' }) === serverSettingsHash(baseSettings),
+    'empty game ip equals unset',
+  );
+
   const gateDir = fs.mkdtempSync(path.join(os.tmpdir(), 'l2-launcher-gate-'));
   try {
     fs.mkdirSync(path.join(gateDir, 'evidence'), { recursive: true });
     fs.mkdirSync(path.join(gateDir, '.benchmark-tools'), { recursive: true });
     fs.writeFileSync(path.join(gateDir, '.benchmark-tools', 'x.txt'), 'x', 'utf8');
+    fs.writeFileSync(path.join(gateDir, '.benchmark-tools', 'VERSION'), '6.0.0\n', 'utf8');
+    expect(readToolsRevision(gateDir) === '6.0.0', 'tools revision is read from VERSION');
     writeJson(path.join(gateDir, 'evidence', 'local.json'), {
       status: 'PASS',
+      toolsRevision: '6.0.0',
       toolsHash: toolsHash(gateDir),
       fingerprint: { sources: 'a' },
     });

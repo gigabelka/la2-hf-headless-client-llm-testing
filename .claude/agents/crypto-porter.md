@@ -13,8 +13,7 @@ This role is part of the full From Scratch workflow, not Lite. Use only the assi
    compare the existing file to the matching [listing](../../docs/spec/listings.md), restore the
    confirmed mismatch in that file, and compare again. Use the checker when available or compare
    the exact listing directly. Preserve the expected KAT values, including the Init decryption
-   vector. Use [synthetic Init fixtures](../../docs/spec/fixtures.md) as the reference for
-   questions about dispatch inputs.
+   vector. Do not construct synthetic Init fixtures or synthetic dispatch inputs.
 3. Run `npm run selftest` and `npm run typecheck`. Finish when both exit 0 and the first reports
    `12/12` without sockets.
 

@@ -11,7 +11,7 @@ Use this mode only when the user requests it explicitly. Record it as a separate
    baseline and its local evidence, then runs the live baseline until `IN_GAME`. Record any finding that
    prevents a live baseline.
 3. Fix defects or simplify the client, then repeat the affected local checks, without synthetic protocol sessions. When live checks are in scope, use the same commands, settings, and
-   criteria as for the baseline, with [Retrying live checks](07-live.md#retrying-live-checks)
+   criteria as for the baseline, with [Retrying before entry](07-live.md#retrying-before-entry)
    governing review and reuse of results.
 
 Review the existing implementation against the protocol and applicable checks. Require verbatim

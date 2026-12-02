@@ -1,6 +1,9 @@
-<!-- Source: PLANE.md appendix, lines 1538-1576. PLANE.md is authoritative. -->
+<!-- Retained specification snapshot (plan revision 4, commit 275a53b). PLANE.md is authoritative on conflicts. -->
 
 ## TIMEOUTS & LIVENESS
+
+> Benchmark note: PLANE.md stage 07 stops at `IN_GAME`; the 60 s keepalive and ping replies are
+> unverified in benchmark acceptance and verified only by a standalone run.
 
 Every wait in this client is bounded, so a mistake surfaces as a named failure in seconds instead
 of a silent 60-second hang. These numbers are part of the spec — use them as written.

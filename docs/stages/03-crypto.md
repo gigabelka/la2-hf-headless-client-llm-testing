@@ -18,8 +18,9 @@ tests open no sockets. The listing comparison also verifies the unchanged KAT ve
 the source comparison.
 
 The two later runtime checks (`modulus is 128 bytes` and `charCount >= 1`) are added by the FSM
-stage and bring a successful live run to `self-tests: 14/14`. Do not move the crypto checks into
-the socket phase.
+stage and bring a successful **standalone** run to `self-tests: 14/14`. Benchmark acceptance stops
+at `IN_GAME`, so `14/14` is unverified there and must not be synthesized. Do not move the crypto
+checks into the socket phase.
 
 ## Failure
 

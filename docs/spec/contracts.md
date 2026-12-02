@@ -1,4 +1,4 @@
-<!-- Source: PLANE.md appendix, lines 1456-1487. PLANE.md is authoritative. -->
+<!-- Retained specification snapshot (plan revision 4, commit 275a53b). PLANE.md is authoritative on conflicts. -->
 
 ## MODULE CONTRACTS
 

@@ -18,7 +18,7 @@ run separately with elapsed time.
 For an assigned failure, including in Lite, use [debug-l2](../skills/debug-l2/SKILL.md) and hand off
 the diagnosis, any fix, and its verification evidence. For a benchmark retry, run the checks
 assigned by the orchestrator under
-[Retrying live checks](../../docs/stages/07-live.md#retrying-live-checks). Use the
+[Retrying before entry](../../docs/stages/07-live.md#retrying-before-entry). Use the
 [standalone procedure](../skills/run/SKILL.md#standalone-run) for a standalone reproduction and
 follow the active platform's tool and network permissions.
 
@@ -38,7 +38,8 @@ IDs, and crypto keys from notes and logs before sharing results.
 
 ## Return to the orchestrator
 
-Return the observed report, keepalive timings, ping counts, and any confirmed blocker or defect.
+Return the observed report, ping/keepalive observations from a standalone run (or `unverified` for
+a benchmark run), and any confirmed blocker or defect.
 Include process-tree cleanup evidence after any timeout and stop live execution if cleanup cannot
 be confirmed. Summarize edits and checks supporting the result. Send escalation requests to the
 orchestrator.

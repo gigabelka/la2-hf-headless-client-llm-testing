@@ -1,4 +1,4 @@
-<!-- Source: PLANE.md appendix, lines 412-510. PLANE.md is authoritative. -->
+<!-- Retained specification snapshot (plan revision 4, commit 275a53b). PLANE.md is authoritative on conflicts. -->
 
 ## OPCODE MAP (CRITICAL — HighFive)
 

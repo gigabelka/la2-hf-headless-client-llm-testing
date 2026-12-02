@@ -28,5 +28,5 @@ the result was verified.
 After the FSM handoff, the orchestrator runs the permitted local checks without synthetic protocol
 sessions, then supplies the results for independent review. The reviewer checks that the results
 cover the current code. The debugger verifies that the review and local results match the final
-client, then runs live acceptance. Follow [Retrying live checks](07-live.md#retrying-live-checks)
+client, then runs live acceptance. Follow [Retrying before entry](07-live.md#retrying-before-entry)
 for follow-up runs.

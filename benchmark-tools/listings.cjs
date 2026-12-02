@@ -12,6 +12,8 @@ const crypto = require('node:crypto');
 const TOOL_DIR = __dirname;
 const MANIFEST_PATH = path.join(TOOL_DIR, 'listings.json');
 const GROUPS = ['scaffold', 'crypto', 'network'];
+// Plan revision this harness and the retained specification snapshot belong to.
+const PLAN_REVISION = '6';
 
 // path -> { group, source }. `source` is relative to the repository root.
 const LISTINGS = [
@@ -158,7 +160,7 @@ function writeManifest(root, outPath) {
   }));
   const manifest = {
     schema: 1,
-    planRevision: '4',
+    planRevision: PLAN_REVISION,
     listingCount: entries.length,
     listings: entries,
   };
@@ -169,6 +171,11 @@ function writeManifest(root, outPath) {
 
 function verify(root) {
   const manifest = loadManifest();
+  if (String(manifest.planRevision) !== PLAN_REVISION) {
+    throw new Error(
+      `manifest plan revision must be ${PLAN_REVISION}, got ${manifest.planRevision}`,
+    );
+  }
   if (!Array.isArray(manifest.listings) || manifest.listings.length !== LISTINGS.length) {
     throw new Error(`manifest must contain exactly ${LISTINGS.length} listings`);
   }

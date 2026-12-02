@@ -10,7 +10,16 @@ node .benchmark-tools/launcher.cjs live <run> --mode dev
 ```
 
 `gate` refuses when local evidence is not `PASS`, the review is missing, the review fingerprint
-does not match, the fixed tools changed, or another client is active.
+does not match, the fixed tools changed, the tools revision changed, or another client is active.
+
+## Launcher verification
+
+`launcher.cjs selftest` exercises in-process functions only: report parsing, standalone entry-line
+detection, redaction, live mode selection, the settings-hash composition, and the gate's
+fingerprint and tools-revision refusal. It starts no child process. Process-tree cleanup is
+confirmed by the real live run before its entry evidence is accepted, and active-client refusal is
+covered by `gate`. The benchmark runs no synthetic process tree and no synthetic dispatch; record
+anything not observed as unverified.
 
 ## Authorization and platform restrictions
 

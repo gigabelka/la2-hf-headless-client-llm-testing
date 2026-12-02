@@ -17,8 +17,9 @@ description: Scaffold or build a HighFive client locally, or run a new-client be
   [timeouts](../../../docs/spec/timeouts.md).
 - For a complete client, run `npm run typecheck`, `npm run selftest`, and `npm run build` in that
   order from its directory. Require exit 0 for all three, self-test `12/12`, and the
-  [emitted JavaScript checks](../../../docs/stages/05-local-acceptance.md). Include the socket-free
-  checks for changes to ping or GameGuard dispatch.
+  [emitted JavaScript checks](../../../docs/stages/05-local-acceptance.md). Verify protocol
+  behavior only on a live server; do not run socket-free or synthetic dispatch checks. Mark
+  unobserved branches unverified.
 
 ## New-client benchmark
 

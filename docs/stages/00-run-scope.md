@@ -38,7 +38,9 @@ Parent: [PLANE.md](../../PLANE.md). This file is subordinate to `PLANE.md`.
 serverSettingsHash`
 
 Never compare a `fixed` run with a `generated` run, or a `cold-online` run with a
-`seeded-offline` run, in one median. Report the key in `RUN_REPORT.md`.
+`seeded-offline` run, in one median. Report the key in `RUN_REPORT.md`. `serverSettingsHash` covers
+the login and game server settings, including the literal `L2_GAME_IP` value (empty when unset);
+credentials are excluded. The current `plan-revision` is `6`.
 
 ## Dependency installation
 

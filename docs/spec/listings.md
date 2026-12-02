@@ -1,4 +1,4 @@
-<!-- Source: PLANE.md appendix, lines 511-1455. PLANE.md is authoritative. -->
+<!-- Retained specification snapshot (plan revision 4, commit 275a53b). PLANE.md is authoritative on conflicts. -->
 
 ## REUSABLE CODE — COPY VERBATIM
 

@@ -39,6 +39,11 @@ planRevision + toolPolicy + toolsRevision + cachePolicy
 + Node.js + npm + OS + model + serverSettingsHash
 ```
 
+The current `plan-revision` is `6`. Record it as `plan-revision: 6`. `tools-revision` is the value
+of `benchmark-tools/VERSION` copied into the run. The retained specification snapshot under
+`docs/spec/` originates from plan revision 4 (commit `275a53b`) and is not regenerated with every
+plan revision; `PLANE.md` wins on any conflict.
+
 Compare total run times only inside a series whose complete key matches. `fixed` and `generated`
 runs are different series even on the same plan revision. `cold-online` and `seeded-offline` are
 different subseries. The target Node.js version is `24.15.0`; a newer `24.x` is recorded and marked
@@ -62,6 +67,10 @@ unobserved server branches as verified. If the server does not respond or cannot
 report an explicit server connection error, and mark the run `FAIL`; do not replace the live check
 with simulation. Once the client reaches `IN_GAME`, stop it and write the report without further
 checks.
+
+A benchmark run records `self-tests: 12/12` before networking. The two runtime assertions
+(`14/14`), ping replies, and the 60-second keepalive are standalone-run observations; when the
+benchmark stops at `IN_GAME`, report them as unverified, not failed.
 
 The fixed launcher runs no synthetic scenario: `launcher.cjs local` performs the checks in
 [Local acceptance](docs/stages/05-local-acceptance.md) and `launcher.cjs selftest` exercises
@@ -95,8 +104,8 @@ Read this index and the stage you are executing. Under `tool-policy: fixed`, do 
 [`listings.md`](docs/spec/listings.md). Read [module contracts](docs/spec/contracts.md),
 [packet pipeline](docs/spec/pipeline.md), [timeouts](docs/spec/timeouts.md),
 [login protocol](docs/spec/protocol-login.md), and [game protocol](docs/spec/protocol-game.md)
-while implementing the FSMs. Read [troubleshooting](docs/spec/troubleshooting.md) and
-[Init fixtures](docs/spec/fixtures.md) only on failure. Use `Grep` for a single value; do not load
+while implementing the FSMs. Read [troubleshooting](docs/spec/troubleshooting.md) only on failure.
+Do not construct synthetic fixtures or dispatch inputs. Use `Grep` for a single value; do not load
 the whole specification.
 
 ## Comparing the modes

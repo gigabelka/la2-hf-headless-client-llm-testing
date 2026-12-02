@@ -26,19 +26,20 @@ node launcher.cjs selftest
 node launcher.cjs prepare <run-dir> --cache cold-online|seeded-offline
 node launcher.cjs local <run-dir>
 node launcher.cjs gate <run-dir>
-node launcher.cjs live <run-dir> --mode dev|one [--command dev]
+node launcher.cjs live <run-dir> --mode dev
+node launcher.cjs live <run-dir> --mode one --command dev
 node launcher.cjs fingerprint <run-dir>
 
 node import-check.mjs <run-dir>
 node seed-cache.cjs ensure <repo-root>
 ```
 
-Not run under the server-only policy, and not invoked by `local` or `launcher.cjs selftest`:
+Any other live combination is rejected; both accepted forms run `npm run dev`.
 
-```sh
-node dispatch.mjs <run-dir> login|game|game-preinit|game-early|game-budget|all|gg-silence|gg-redispatch|selftest
-node tree-fixture.cjs check
-```
+No synthetic scenario tool ships with this harness. Versions before `6.0.0` contained a synthetic
+dispatch driver, a socket shim, a missing-setting loader hook, and a process-tree fixture; they
+were removed because the benchmark verifies protocol behavior only on the configured live server.
+A run that contains or invokes such a tool is `BLOCKED`.
 
 ## Contracts
 
@@ -58,9 +59,11 @@ node tree-fixture.cjs check
 - `import-check.mjs` parses emitted `dist/**/*.js` with the TypeScript compiler API and verifies
   every relative module specifier.
 - `seed-cache.cjs` optionally populates `<repo>/.benchmark-cache/npm`.
-- `dispatch.mjs` with `net-shim.mjs` runs the compiled client on synthetic login/game frames,
-  `no-socket.mjs` is the loader hook for the missing-setting case, and `tree-fixture.cjs` proves
-  timeout cleanup on a synthetic process tree. The server-only policy forbids running them.
+- `toolsHash` covers every file under `.benchmark-tools/`, including `VERSION`. The run copy must
+  match `<repo>/benchmark-tools/VERSION`; `prepare`, `local`, and `gate` refuse a mismatch.
+- `serverSettingsHash` covers `L2_LOGIN_IP`, `L2_LOGIN_PORT`, `L2_GAME_PORT`, `L2_GAME_IP` (literal
+  value, empty when unset), `L2_SERVER_ID`, `L2_CHAR_SLOT`, and `L2_PROTOCOL`; credentials are
+  excluded.
 
 ## Failure policy
 

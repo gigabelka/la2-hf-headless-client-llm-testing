@@ -11,8 +11,9 @@ Review the complete evidence package for the current client fingerprint before l
 
 - Apply the listing requirements for the selected workflow and normalize only line endings when
   comparing required exact matches. Verify the [known-answer vectors](../../../docs/spec/listings.md)
-  and confirm that the standalone command exits 0 with `12/12` before sockets. Check both runtime
-  assertions contribute to live `14/14`.
+  and confirm that the standalone command exits 0 with `12/12` before sockets. Code-inspect both
+  runtime assertions; `14/14`, ping replies, and keepalive are standalone-run observations and are
+  unverified in a benchmark run.
 - [Framing and pipeline](../../../docs/spec/pipeline.md) apply one length prefix and decrypt each
   encrypted body once before opcode dispatch, including packets later ignored. Process
   pre-initialization game traffic as plaintext. Check [opcodes](../../../docs/spec/opcodes.md)
@@ -27,9 +28,9 @@ Review the complete evidence package for the current client fingerprint before l
 - [Keepalive](../../../docs/spec/protocol-game.md) uses one reply handler for both ping formats in
   every game state. [Timeouts and liveness](../../../docs/spec/timeouts.md) cover early close,
   watchdog, and cleanup. Each stage settles once.
-- For changes to ping or GameGuard dispatch, verify evidence from the required socket-free branch
-  checks before clearing the client for live execution. If a check enters through `WAIT_INIT`,
-  verify the [Init fixture evidence](../../../docs/spec/fixtures.md).
+- For changes to ping or GameGuard dispatch, inspect the code against the specification and report
+  branches the live server did not exercise as unverified. Do not run socket-free dispatch or
+  synthetic Init fixtures.
 - [Setup](../../../docs/spec/setup.md) and [contracts](../../../docs/spec/contracts.md) cover
   numeric validation before parsing, native TypeScript and compiled ESM, type-only imports, shared
   types, and module boundaries.

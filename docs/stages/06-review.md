@@ -21,6 +21,10 @@ The reviewer checks that the evidence fingerprint matches the files under review
 automated listing result and its binding, applies the [l2-guardrails checklist](../../.claude/skills/l2-guardrails/SKILL.md),
 and focuses manual review on behavior and mismatches.
 
+The reviewer must not require `14/14`, keepalive, or socket-free branch evidence: those are
+unobserved in a benchmark run and are reported unverified. Require only `12/12`, the
+static/compile checks, the non-networked missing-setting case, and code inspection.
+
 ## Verdict
 
 - Return findings in severity order with file and line, the requirement, and any missing evidence,

@@ -10,9 +10,12 @@ Follow the [stage order](../../../PLANE.md#stage-order), then the
 [review](../../../docs/stages/06-review.md), [live](../../../docs/stages/07-live.md), and
 [report](../../../docs/stages/08-report.md) stages. For the full role sequence, use
 [full-roles](../../../docs/stages/full-roles.md). For an existing client, use
-[existing-review](../../../docs/stages/existing-review.md).
+[existing-review](../../../docs/stages/existing-review.md). PLANE benchmark acceptance stops at
+`IN_GAME`; `14/14`, keepalive, and ping counts are not observed and are recorded unverified.
 
 ## Standalone run
+
+This contract applies to standalone runs only.
 
 Use the [local build workflow](../build-l2/SKILL.md#local-scaffold-or-build) for build requests.
 

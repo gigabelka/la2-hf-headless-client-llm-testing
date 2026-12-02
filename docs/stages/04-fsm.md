@@ -21,7 +21,8 @@ Only four files are authored in this stage:
 - [Login protocol](../spec/protocol-login.md) and [game protocol](../spec/protocol-game.md) for
   field layouts and state transitions.
 - [Opcode map](../spec/opcodes.md) for both direction maps.
-- [Troubleshooting](../spec/troubleshooting.md) and [Init fixtures](../spec/fixtures.md) on failure.
+- [Troubleshooting](../spec/troubleshooting.md) on failure. Do not construct synthetic fixtures or
+  dispatch inputs.
 
 ## Invariants
 
@@ -51,5 +52,6 @@ npm run build
 ```
 
 Verify protocol behavior on the configured live server after local acceptance and review. Do not
-run socket-free dispatch or other simulated protocol sessions. Record unobserved branches as
-unverified. Continue to [local acceptance](05-local-acceptance.md).
+run socket-free dispatch or other simulated protocol sessions. Record every branch the live server
+does not exercise as unverified, never as failed or passed. Continue to
+[local acceptance](05-local-acceptance.md).
