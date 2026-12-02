@@ -44,11 +44,13 @@ No synthetic dispatch, socket shim, loader hook, or process-tree fixture ships w
 tool and never claim an unperformed check passed. Protocol branches are verified only on the
 configured live server; branches the server does not exercise are reported unverified.
 
-Evidence schema (schema 1): `evidence/local.json` contains `toolPolicy`, `toolsRevision`,
-`toolsHash`, `cachePolicy`, `fingerprint` (`sources`, `manifest`, `dist`, `serverSettings`),
-`checks[]` (`name`, `command`, `exitCode`, `elapsedMs`, `result`), and `status`.
-`evidence/review.json` contains the reviewer, the matching fingerprint, the verdict, and findings.
-Evidence never contains values from `.env`; the launcher replaces secret values with `***`.
+Evidence schema (schema 2 for local, review, and live): `evidence/local.json` contains
+`toolPolicy`, `toolsRevision`, `toolsHash`, `cachePolicy`, `fingerprint` (`sources`, `manifest`,
+`dist` only), `checks[]` (`name`, `command`, `exitCode`, `elapsedMs`, `result`, `stdout`, `stderr`), and `status`.
+`evidence/review.json` contains the reviewer, the matching fingerprint, `toolsRevision`,
+`toolsHash`, the verdict, and findings. `evidence/live.json` carries the accepted client and
+tools identity plus a separate `serverSettingsHash` computed only at launch. Evidence does
+not include raw settings; the launcher redacts secrets from notes. `prepare.json` is unchanged.
 
 ## Generated tools (control)
 

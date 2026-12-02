@@ -39,7 +39,7 @@ planRevision + toolPolicy + toolsRevision + cachePolicy
 + Node.js + npm + OS + model + serverSettingsHash
 ```
 
-The current `plan-revision` is `6`. Record it as `plan-revision: 6`. `tools-revision` is the value
+The current `plan-revision` is `8`. Record it as `plan-revision: 8`. `tools-revision` is the value
 of `benchmark-tools/VERSION` copied into the run. The retained specification snapshot under
 `docs/spec/` originates from plan revision 4 (commit `275a53b`) and is not regenerated with every
 plan revision; `PLANE.md` wins on any conflict.
@@ -52,10 +52,14 @@ incomparable with the `24.15.0` series.
 ## Live settings
 
 Use `<repo-root>/.env` as the sole source of live connection and account settings. The fixed
-launcher reads the file at each live launch and passes the settings to the client through its
-child environment. The game server address can be supplied by the login server unless the optional
-`L2_GAME_IP` override is set. Follow [run scope](docs/stages/00-run-scope.md) for secret handling
-and [live acceptance](docs/stages/07-live.md) for platform approval restrictions.
+launcher reads the file only after the pre-network gate, at each live launch, and passes the
+settings to the client through its child environment. Offline commands do not access `.env`.
+The gate binds the checks and review to client files and fixed tools, not to live settings.
+The launcher computes `serverSettingsHash` from the exact selected settings used for that launch
+and stores it separately in live evidence; no raw settings go into evidence. The game server
+address can be supplied by the login server unless the optional `L2_GAME_IP` override is set.
+Follow [run scope](docs/stages/00-run-scope.md) for secret handling and
+[live acceptance](docs/stages/07-live.md) for platform approval restrictions.
 
 ## Server-only protocol verification
 
@@ -65,8 +69,8 @@ or process-tree fixture runs. Compile checks, static import and listing verifica
 socket-free cryptographic known-answer tests remain applicable before networking. Do not treat
 unobserved server branches as verified. If the server does not respond or cannot be reached, stop,
 report an explicit server connection error, and mark the run `FAIL`; do not replace the live check
-with simulation. Once the client reaches `IN_GAME`, stop it and write the report without further
-checks.
+with simulation. **For benchmark acceptance only**, stop the client at `IN_GAME` and write the
+report without further checks.
 
 A benchmark run records `self-tests: 12/12` before networking. The two runtime assertions
 (`14/14`), ping replies, and the 60-second keepalive are standalone-run observations; when the
@@ -78,11 +82,39 @@ in-process functions without starting a client. A fixed tool that still runs a s
 is incompatible with this policy: do not run it, mark the run `BLOCKED`, never edit a copied tool,
 and never pretend that unperformed checks passed.
 
+## Persistent server session
+
+A request to connect to the server, enter the world with a character, or leave the character online
+means a **persistent server session**, unless the user explicitly requests benchmark acceptance or
+a timed smoke check. All three use a real server; the difference is when the client disconnects:
+
+| Intent | Run mode | When the client exits |
+| --- | --- | --- |
+| Benchmark acceptance | Stage 07, `launcher.cjs live` | Immediately after a complete `IN_GAME` line |
+| Timed smoke check | Standalone, `npm run dev` | After the 60-second keepalive window |
+| Log in and stay online | Standalone, `npm run dev -- --stay-online` | On explicit stop, server disconnect, or fatal error |
+
+`--stay-online` is a client capability separate from the benchmark. It retains the bounded login
+and 45-second entry watchdog; after `IN_GAME`, it clears the entry watchdog, keeps the game socket
+open, and continues answering pings without a 60-second or external session deadline. Never send
+this option from the benchmark launcher or change the benchmark acceptance criteria. On Ctrl+C or
+an explicit stop, close the socket cleanly. If the server disconnects or a fatal error occurs,
+report it and stop; do not reconnect automatically.
+
+Use the root `.env` for isolated clients under `build/llm-runs/`, read it only at authorized
+launch, and pass only the client settings in the child environment. Do not copy or print secrets.
+Use a managed background process or a dedicated terminal that remains open once `IN_GAME` is
+observed. Report the entry as observed from client output, state whether the process is still
+running at handoff, and tell the user how to stop it. Do not count a timed check as delivery of a
+persistent session. An existing client that does not implement `--stay-online` needs that capability
+before it can satisfy this request; do not assume the argument is supported or silently substitute
+another mode. Follow the [run workflow](.claude/skills/run/SKILL.md#persistent-server-session).
+
 ## Stage order
 
 | Stage | File | Gate |
 | --- | --- | --- |
-| 00 | [Run scope, isolation, dependencies](docs/stages/00-run-scope.md) | isolated run directory, fresh lockfile, series key recorded |
+| 00 | [Run scope, isolation, dependencies](docs/stages/00-run-scope.md) | isolated run directory, fresh lockfile, non-live series fields recorded |
 | 01 | [Tools and tool policy](docs/stages/01-tools.md) | compatible fixed tools copied and hash recorded |
 | 02 | [Scaffold and the 17 listings](docs/stages/02-scaffold.md) | 17/17 listings, `package-lock.json`, typecheck `0` |
 | 03 | [Crypto gate](docs/stages/03-crypto.md) | `self-tests: 12/12`, typecheck `0`, no sockets |

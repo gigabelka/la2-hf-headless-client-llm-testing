@@ -1,6 +1,6 @@
 ---
 name: run
-description: Run a standalone HighFive client against a live server, or follow PLANE.md for full benchmark acceptance.
+description: Connect a HighFive client and keep the character online, run a timed smoke check, or perform benchmark acceptance under PLANE.md.
 ---
 
 ## Benchmark acceptance
@@ -13,9 +13,27 @@ Follow the [stage order](../../../PLANE.md#stage-order), then the
 [existing-review](../../../docs/stages/existing-review.md). PLANE benchmark acceptance stops at
 `IN_GAME`; `14/14`, keepalive, and ping counts are not observed and are recorded unverified.
 
+## Persistent server session
+
+Use this path when the user asks to connect to the server, log in with the character, or keep the
+character online without asking for a benchmark or timed smoke check. Follow the
+[persistent session contract](../../../PLANE.md#persistent-server-session).
+
+1. Select the client directory and verify `npm run typecheck` and `npm run selftest` (`12/12`).
+   Inspect whether the client implements `--stay-online`. If not, the persistent session is not
+   available until the client is updated; do not launch the timed mode as a substitute.
+2. Load settings only at launch and inject them as described below. Start
+   `npm run dev -- --stay-online` in a managed background process or dedicated terminal.
+   Do not use the fixed benchmark launcher. Bound the wait for entry, not the online session.
+3. Wait for a complete `IN_GAME` line and verify the process is still running at handoff. Report
+   that observation and how to stop the session (Ctrl+C in its terminal or stopping its managed
+   task). Do not terminate it after the line or after 60 seconds. If the connection drops, report
+   the failure without restarting on the same account automatically.
+
 ## Standalone run
 
-This contract applies to standalone runs only.
+Use this timed smoke check only when the user explicitly wants to verify the client, not to
+leave the character online.
 
 Use the [local build workflow](../build-l2/SKILL.md#local-scaffold-or-build) for build requests.
 

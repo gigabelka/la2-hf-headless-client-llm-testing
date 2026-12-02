@@ -15,6 +15,7 @@ const { parseEnv } = require('node:util');
 const IS_WINDOWS = process.platform === 'win32';
 const NPM = IS_WINDOWS ? 'npm.cmd' : 'npm';
 const LIVE_TIMEOUT_MS = 120_000;
+const EVIDENCE_SCHEMA = 2;
 
 const ENV_ALLOWLIST = [
   'L2_LOGIN_IP',
@@ -67,25 +68,13 @@ function evidenceDir(run) {
   return path.join(run, 'evidence');
 }
 
-function redact(value) {
-  return String(value).replace(/[^\s]/g, '*');
-}
-
-function redactEnv(env) {
-  const copy = {};
-  for (const [key, value] of Object.entries(env)) {
-    copy[key] = SECRET_KEYS.has(key) ? redact(value) : value;
-  }
-  return copy;
-}
-
 function redactText(text, settings) {
   let output = String(text || '');
   for (const key of SECRET_KEYS) {
     const value = settings[key];
     if (value) output = output.split(value).join('***');
   }
-  return output;
+  return output.replace(/^(connect timeout) .+$/, '$1 [endpoint withheld]');
 }
 
 function readLiveEnv(repoRoot) {
@@ -95,8 +84,8 @@ function readLiveEnv(repoRoot) {
   const selected = {};
   for (const key of ENV_ALLOWLIST) {
     if (Object.prototype.hasOwnProperty.call(parsed, key)) {
-      const value = String(parsed[key]).trim();
-      if (value !== '') selected[key] = value;
+      const value = String(parsed[key]);
+      if (value.trim() !== '') selected[key] = value;
     }
   }
   missingRequired(selected);
@@ -112,7 +101,7 @@ function missingRequired(env) {
 function childEnv(settings) {
   const env = { ...process.env };
   for (const key of Object.keys(env)) {
-    if (key.startsWith('L2_')) delete env[key];
+    if (/^L2_/i.test(key)) delete env[key];
   }
   return Object.assign(env, settings);
 }
@@ -128,9 +117,11 @@ function serverSettingsHash(settings) {
 function listProcessTree(rootPid) {
   if (!IS_WINDOWS) return [rootPid];
   try {
-    const script = '@(Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId) | ConvertTo-Json -Compress';
-    const output = execFileSync('powershell', ['-NoProfile', '-Command', script], { encoding: 'utf8', windowsHide: true });
-    const rows = output.trim() ? JSON.parse(output) : [];
+    const script = "$ErrorActionPreference = 'Stop'; @(Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId) | ConvertTo-Json -Compress";
+    const output = execFileSync('powershell', ['-NoProfile', '-Command', script], { encoding: 'utf8', windowsHide: true, timeout: 5000 });
+    const parsed = JSON.parse(output);
+    const rows = Array.isArray(parsed) ? parsed : [parsed];
+    if (!rows.some((row) => row.ProcessId === rootPid)) return null;
     const children = new Map();
     for (const row of rows) {
       const parent = Number(row.ParentProcessId);
@@ -146,7 +137,7 @@ function listProcessTree(rootPid) {
     }
     return result;
   } catch {
-    return [rootPid];
+    return null;
   }
 }
 
@@ -154,8 +145,8 @@ function processAlive(pid) {
   try {
     process.kill(pid, 0);
     return true;
-  } catch {
-    return false;
+  } catch (error) {
+    return error.code !== 'ESRCH';
   }
 }
 
@@ -164,29 +155,42 @@ async function sleep(ms) {
 }
 
 async function killTree(rootPid) {
+  if (!Number.isInteger(rootPid) || rootPid <= 0) return { cleaned: false, pids: [] };
   const pids = listProcessTree(rootPid);
+  let killedTree = true;
   if (IS_WINDOWS) {
     try {
-      execFileSync('taskkill', ['/PID', String(rootPid), '/T', '/F'], { stdio: 'ignore', windowsHide: true });
+      execFileSync('taskkill', ['/PID', String(rootPid), '/T', '/F'], {
+        stdio: 'ignore', windowsHide: true, timeout: 5000,
+      });
     } catch {
-      // The process may already be gone.
+      killedTree = false;
     }
   } else {
     try {
       process.kill(-rootPid, 'SIGKILL');
-    } catch {
-      try {
-        process.kill(rootPid, 'SIGKILL');
-      } catch {
-        // Already gone.
-      }
+    } catch (error) {
+      killedTree = error.code === 'ESRCH';
     }
   }
-  for (let i = 0; i < 20; i += 1) {
-    if (!pids.some(processAlive)) return { cleaned: true, pids };
-    await sleep(250);
+  const knownPids = pids || [rootPid];
+  const confirmedGone = () => {
+    if (!killedTree || !pids || knownPids.some(processAlive)) return false;
+    if (IS_WINDOWS) return true;
+    try {
+      process.kill(-rootPid, 0);
+      return false;
+    } catch (error) {
+      return error.code === 'ESRCH';
+    }
+  };
+  if (killedTree && pids) {
+    for (let i = 0; i < 20; i += 1) {
+      if (confirmedGone()) return { cleaned: true, pids: knownPids };
+      await sleep(250);
+    }
   }
-  return { cleaned: !pids.some(processAlive), pids };
+  return { cleaned: confirmedGone(), pids: knownPids };
 }
 
 function runProcess(command, args, options = {}) {
@@ -219,11 +223,24 @@ function runProcess(command, args, options = {}) {
     let cleanupPromise = null;
     let timer = null;
     let stoppedOnOutput = false;
+    let closeCode = null;
+    const finish = (code) => {
+      if (timer) clearTimeout(timer);
+      resolve({ code, stdout, stderr, elapsedMs: Date.now() - started, timedOut, stoppedOnOutput, cleanup });
+    };
     const stopTree = () => {
       if (cleanupPromise) return;
       if (timer) clearTimeout(timer);
       cleanup = { cleaned: false, pids: [] };
       cleanupPromise = terminateTree(child.pid).catch(() => ({ cleaned: false, pids: [] }));
+      void cleanupPromise.then((result) => {
+        cleanup = result;
+        // Do not wait for close: a survived descendant may still own the stdio pipes.
+        child.stdout.destroy();
+        child.stderr.destroy();
+        child.unref();
+        finish(closeCode);
+      });
     };
 
     child.stdout.on('data', (chunk) => {
@@ -247,15 +264,14 @@ function runProcess(command, args, options = {}) {
       }, timeoutMs);
     }
 
-    child.on('error', async (error) => {
-      if (timer) clearTimeout(timer);
-      if (cleanupPromise) cleanup = await cleanupPromise;
-      resolve({ code: null, stdout, stderr: stderr + String(error), elapsedMs: Date.now() - started, timedOut, stoppedOnOutput, cleanup });
+    child.on('error', (error) => {
+      stderr += String(error);
+      if (!cleanupPromise) finish(null);
     });
-    child.on('close', async (code) => {
-      if (timer) clearTimeout(timer);
-      if (cleanupPromise) cleanup = await cleanupPromise;
-      resolve({ code, stdout, stderr, elapsedMs: Date.now() - started, timedOut, stoppedOnOutput, cleanup });
+    child.on('exit', (code) => { closeCode = code; });
+    child.on('close', (code) => {
+      closeCode = code;
+      if (!cleanupPromise) finish(code);
     });
   });
 }
@@ -345,7 +361,7 @@ function hashFileList(root, files) {
   return hash.digest('hex');
 }
 
-function fingerprint(run, settings) {
+function fingerprint(run) {
   const runRoot = path.resolve(run);
   const sources = [
     ...walkFiles(path.join(runRoot, 'src'), '.ts'),
@@ -358,7 +374,6 @@ function fingerprint(run, settings) {
     sources: hashFileList(runRoot, sources),
     dist: hashFileList(runRoot, dist),
     manifest: hashFileList(runRoot, manifest),
-    serverSettings: settings ? serverSettingsHash(settings) : null,
   };
 }
 
@@ -402,6 +417,8 @@ function addCheck(checks, name, command, result) {
     elapsedMs: result.elapsedMs,
     timedOut: result.timedOut,
     result: result.ok ? 'ok' : 'fail',
+    stdout: result.stdout,
+    stderr: result.stderr,
   });
 }
 
@@ -494,7 +511,7 @@ async function prepare(run, options) {
 }
 
 async function runLocalCheck(checks, name, command, args, options = {}) {
-  const result = await runProcess(command, args, { ...options, timeoutMs: options.timeoutMs || 180_000 });
+  const result = await runProcess(command, args, { env: childEnv({}), ...options, timeoutMs: options.timeoutMs || 180_000 });
   const ok = options.accept ? options.accept(result) : result.code === 0;
   addCheck(checks, name, [command, ...args].join(' '), { ...result, ok });
   return result;
@@ -502,7 +519,7 @@ async function runLocalCheck(checks, name, command, args, options = {}) {
 
 // Server-only policy: local acceptance starts no client process and runs no synthetic
 // protocol session. Every check is a compile, static, or socket-free known-answer check.
-async function local(run, options = {}) {
+async function local(run, options = {}, runCheck = runLocalCheck) {
   const runRoot = path.resolve(run);
   const repoRoot = options.repo ? path.resolve(options.repo) : findRepoRoot(runRoot);
   const tools = path.join(runRoot, '.benchmark-tools');
@@ -512,49 +529,39 @@ async function local(run, options = {}) {
   fs.mkdirSync(evidence, { recursive: true });
   const checks = [];
 
-  await runLocalCheck(checks, 'install-ci', NPM, ['ci', '--offline', '--cache', '.npm-cache', '--no-audit', '--no-fund'], {
+  await runCheck(checks, 'install-ci', NPM, ['ci', '--offline', '--cache', '.npm-cache', '--no-audit', '--no-fund'], {
     cwd: runRoot,
     timeoutMs: 300_000,
   });
-  await runLocalCheck(checks, 'typecheck', NPM, ['run', 'typecheck'], { cwd: runRoot });
-  const selftest = await runLocalCheck(checks, 'selftest', NPM, ['run', 'selftest'], {
+  await runCheck(checks, 'typecheck', NPM, ['run', 'typecheck'], { cwd: runRoot });
+  const selftest = await runCheck(checks, 'selftest', NPM, ['run', 'selftest'], {
     cwd: runRoot,
     accept: (result) => result.code === 0 && /self-tests:\s*12\/12/.test(result.stdout + result.stderr),
   });
-  await runLocalCheck(checks, 'build', NPM, ['run', 'build'], {
+  await runCheck(checks, 'build', NPM, ['run', 'build'], {
     cwd: runRoot,
     accept: (result) => result.code === 0 && fs.existsSync(path.join(runRoot, 'dist', 'index.js')),
   });
-  await runLocalCheck(checks, 'import-check', process.execPath, [path.join(tools, 'import-check.mjs'), runRoot], { cwd: runRoot });
-  const listingComparison = await runLocalCheck(checks, 'listing-compare', process.execPath, [path.join(tools, 'listings.cjs'), 'compare', repoRoot, runRoot, '--group', 'all'], {
+  await runCheck(checks, 'import-check', process.execPath, [path.join(tools, 'import-check.mjs'), runRoot], { cwd: runRoot });
+  const listingComparison = await runCheck(checks, 'listing-compare', process.execPath, [path.join(tools, 'listings.cjs'), 'compare', repoRoot, runRoot, '--group', 'all'], {
     cwd: runRoot,
     accept: (result) => result.code === 0 && /17\/17/.test(result.stdout + result.stderr),
   });
 
-  let settings = null;
-  try {
-    settings = readLiveEnv(repoRoot);
-  } catch {
-    settings = null;
-  }
-  const fp = fingerprint(runRoot, settings);
-  const toolsReport = toolsHash(runRoot);
   const status = evidenceCheck(checks) ? 'PASS' : 'FAIL';
   const value = {
-    schema: 1,
+    schema: EVIDENCE_SCHEMA,
     toolPolicy: 'fixed',
     cachePolicy: fs.existsSync(path.join(evidence, 'prepare.json')) ? readJson(path.join(evidence, 'prepare.json')).cachePolicy : 'unknown',
     toolsRevision,
-    toolsHash: toolsReport,
-    fingerprint: fp,
+    toolsHash: toolsHash(runRoot),
+    fingerprint: fingerprint(runRoot),
     checks,
     status,
     selftestOutput: (selftest.stdout + selftest.stderr).split('\n').filter((line) => line.includes('self-tests:')).slice(-1)[0] || null,
     listingComparison: (listingComparison.stdout + listingComparison.stderr).split('\n').map((line) => line.trim()).filter(Boolean).slice(-1)[0] || null,
   };
   writeJson(path.join(evidence, 'local.json'), value);
-  console.log(`local: ${status} (${checks.filter((check) => check.result === 'ok').length}/${checks.length} checks)`);
-  if (status !== 'PASS') process.exitCode = 1;
   return value;
 }
 
@@ -625,7 +632,7 @@ public static class L2ProcessDirectory {
   }
 }
 
-function gate(run) {
+function verifyGateEvidence(run, repoRoot) {
   const runRoot = path.resolve(run);
   const evidence = evidenceDir(runRoot);
   const localPath = path.join(evidence, 'local.json');
@@ -634,27 +641,43 @@ function gate(run) {
   if (!fs.existsSync(reviewPath)) throw new Error('gate: evidence/review.json is missing');
   const localValue = readJson(localPath);
   const review = readJson(reviewPath);
+  if (localValue.schema !== EVIDENCE_SCHEMA || review.schema !== EVIDENCE_SCHEMA) {
+    throw new Error('gate: rerun local checks and review with the current evidence schema');
+  }
   if (localValue.status !== 'PASS') throw new Error(`gate: local status is ${localValue.status}`);
   if (localValue.toolsHash !== toolsHash(runRoot)) throw new Error('gate: fixed tools changed after local acceptance');
-  if (localValue.toolsRevision !== readToolsRevision(runRoot)) {
+  if (localValue.toolsRevision !== assertToolsRevision(runRoot, repoRoot)) {
     throw new Error('gate: tools revision changed after local acceptance');
   }
-  if (JSON.stringify(localValue.fingerprint) !== JSON.stringify(review.fingerprint)) {
+  if (review.toolsHash !== localValue.toolsHash || review.toolsRevision !== localValue.toolsRevision) {
+    throw new Error('gate: review tools do not match local evidence');
+  }
+  const current = fingerprint(runRoot);
+  const keys = Object.keys(current);
+  if (Object.keys(localValue.fingerprint || {}).length !== keys.length
+      || Object.keys(review.fingerprint || {}).length !== keys.length
+      || keys.some((key) => localValue.fingerprint[key] !== review.fingerprint[key])) {
     throw new Error('gate: review fingerprint does not match local evidence');
   }
-  const current = fingerprint(runRoot, null);
-  for (const key of ['sources', 'dist', 'manifest']) {
+  for (const key of keys) {
     if (current[key] !== localValue.fingerprint[key]) throw new Error(`gate: ${key} changed after local acceptance`);
   }
-  if (review.verdict !== 'no checklist violations' && !(Array.isArray(review.findings) && review.findings.length === 0)) {
+  if (review.verdict !== 'no checklist violations' || !Array.isArray(review.findings) || review.findings.length !== 0) {
     throw new Error('gate: independent review did not clear the client');
   }
+  return localValue;
+}
+
+function gate(run, options = {}) {
+  const runRoot = path.resolve(run);
+  const repoRoot = options.repo ? path.resolve(options.repo) : findRepoRoot(runRoot);
+  const localValue = verifyGateEvidence(runRoot, repoRoot);
   const active = activeClients(runRoot);
   if (active.length > 0) {
     throw new Error(`gate: another client is active (${active.map((row) => row.ProcessId).join(', ')})`);
   }
   console.log('gate: PASS');
-  return { local: localValue, review };
+  return localValue;
 }
 
 function liveCommands(mode, command) {
@@ -695,18 +718,33 @@ function lineSplitter(onLine) {
   };
 }
 
+function liveHistory(previous, settingsHash) {
+  if (!previous) return [];
+  if (previous.status === 'PASS') throw new Error('live: this run already reached IN_GAME');
+  if (previous.schema !== EVIDENCE_SCHEMA || !Array.isArray(previous.runs) || previous.runs.length === 0) {
+    throw new Error('live: prior evidence is incompatible; use a new run directory');
+  }
+  if (previous.runs.some((entry) => entry.inGameObserved || !entry.cleanup?.cleaned)) {
+    throw new Error('live: prior entry observed or cleanup unconfirmed; do not retry');
+  }
+  if (previous.serverSettingsHash !== settingsHash) {
+    throw new Error('live: settings differ from the prior live attempt; use a new run directory');
+  }
+  return previous.runs;
+}
+
 async function live(run, options) {
   const runRoot = path.resolve(run);
   const repoRoot = options.repo ? path.resolve(options.repo) : findRepoRoot(runRoot);
-  const gateResult = gate(runRoot);
+  const accepted = gate(runRoot, { repo: repoRoot });
   const commands = liveCommands(options.mode || 'dev', options.command);
+  if (fs.existsSync(path.join(runRoot, '.env'))) throw new Error('live: unexpected .env in run directory');
   const settings = readLiveEnv(repoRoot);
   const settingsHash = serverSettingsHash(settings);
-  if (gateResult.local.fingerprint.serverSettings !== settingsHash) {
-    throw new Error('live: server settings changed since local acceptance');
-  }
   const evidence = evidenceDir(runRoot);
   fs.mkdirSync(evidence, { recursive: true });
+  const livePath = path.join(evidence, 'live.json');
+  const history = liveHistory(fs.existsSync(livePath) ? readJson(livePath) : null, settingsHash);
   const outcome = await runUntilInGame(NPM, ['run', 'dev'], {
     cwd: runRoot, env: childEnv(settings), timeoutMs: LIVE_TIMEOUT_MS,
   });
@@ -719,6 +757,8 @@ async function live(run, options) {
   const statePath = [...result.stdout.matchAll(/^\[STATE\] ([A-Z_]+) -> ([A-Z_]+)\r?$/gm)]
     .map((match) => `${match[1]} -> ${match[2]}`);
   const entry = {
+    attempt: history.length + 1, fingerprint: accepted.fingerprint,
+    toolsRevision: accepted.toolsRevision, toolsHash: accepted.toolsHash,
     command: 'dev', exitCode: result.code, elapsedMs: outcome.elapsedMs,
     entryElapsedMs: outcome.entryElapsedMs, timedOut: result.timedOut,
     cleanup: result.cleanup, inGameObserved, stoppedOnEntry: result.stoppedOnOutput,
@@ -727,27 +767,25 @@ async function live(run, options) {
     result: problems.length === 0 ? 'ok' : 'fail',
   };
   const status = entry.result === 'ok' ? 'PASS' : 'FAIL';
-  writeJson(path.join(evidence, 'live-dev.json'), entry);
-  writeJson(path.join(evidence, 'live.json'), {
-    schema: 1, status, commands, fingerprint: fingerprint(runRoot, settings),
-    serverSettingsHash: settingsHash, redactedSettings: redactEnv(settings), runs: [entry],
+  writeJson(path.join(evidence, `live-dev-${entry.attempt}.json`), entry);
+  writeJson(livePath, {
+    schema: EVIDENCE_SCHEMA, status, commands, fingerprint: accepted.fingerprint,
+    toolsRevision: accepted.toolsRevision, toolsHash: accepted.toolsHash,
+    serverSettingsHash: settingsHash, runs: [...history, entry],
   });
   console.log(`live: ${status} (IN_GAME: ${inGameObserved}, entry ${outcome.entryElapsedMs} ms)`);
   if (status !== 'PASS') process.exitCode = 1;
   return { status, results: [entry] };
 }
 
-function fingerprintCommand(run, options = {}) {
+function offlineIdentity(run, options = {}) {
   const runRoot = path.resolve(run);
   const repoRoot = options.repo ? path.resolve(options.repo) : findRepoRoot(runRoot);
-  const settings = readLiveEnv(repoRoot);
-  const value = {
-    ...fingerprint(runRoot, settings),
-    toolsRevision: readToolsRevision(runRoot),
+  return {
+    ...fingerprint(runRoot),
+    toolsRevision: assertToolsRevision(runRoot, repoRoot),
     toolsHash: toolsHash(runRoot),
   };
-  console.log(JSON.stringify(value, null, 2));
-  return value;
 }
 
 // In-process checks only: the server-only policy forbids starting a synthetic client or
@@ -806,19 +844,10 @@ async function selftest() {
   const afterEntry = collector();
   expect(afterEntry.feed('IN_GAME\nIN_GAME\n') === true && afterEntry.seen.length === 1, 'detection stops at the first entry line');
 
-  const envDir = fs.mkdtempSync(path.join(os.tmpdir(), 'l2-launcher-env-'));
-  try {
-    const envFile = path.join(envDir, '.env');
-    fs.writeFileSync(envFile, 'L2_LOGIN_IP=127.0.0.1\nL2_USERNAME=secret-user\nL2_PASSWORD=secret-pass\n');
-    const parsed = parseEnv(readText(envFile));
-    expect(parsed.L2_USERNAME === 'secret-user', 'parseEnv username');
-    const redacted = redactEnv({ L2_USERNAME: 'secret-user', L2_PASSWORD: 'secret-pass', L2_LOGIN_IP: '127.0.0.1' });
-    expect(redacted.L2_USERNAME !== 'secret-user', 'redact username');
-    expect(redacted.L2_PASSWORD !== 'secret-pass', 'redact password');
-    expect(redacted.L2_LOGIN_IP === '127.0.0.1', 'keep server setting');
-  } finally {
-    fs.rmSync(envDir, { recursive: true, force: true });
-  }
+  const secrets = parseEnv(["L2_USERNAME=secret-user", "L2_PASSWORD=secret-pass"].join(String.fromCharCode(10)));
+  expect(redactText('secret-user / secret-pass', secrets) === '*** / ***', 'redact credentials');
+  expect(redactText('connect timeout 127.0.0.1:2106', secrets) === 'connect timeout [endpoint withheld]',
+    'omit endpoint from timeout evidence');
 
   const baseSettings = {
     L2_LOGIN_IP: '127.0.0.1',
@@ -842,31 +871,85 @@ async function selftest() {
     'empty game ip equals unset',
   );
 
-  const gateDir = fs.mkdtempSync(path.join(os.tmpdir(), 'l2-launcher-gate-'));
+  expect(serverSettingsHash({ ...baseSettings, ...secrets }) === serverSettingsHash(baseSettings),
+    'credentials do not contribute to settings hash');
+
+  const settingsHash = serverSettingsHash(baseSettings);
+  const previous = { schema: EVIDENCE_SCHEMA, status: 'FAIL', serverSettingsHash: settingsHash,
+    runs: [{ inGameObserved: false, cleanup: { cleaned: true } }] };
+  expect(liveHistory(null, settingsHash).length === 0, 'first attempt starts with no history');
+  expect(liveHistory(previous, settingsHash) === previous.runs, 'same series retains prior evidence');
+  for (const [prior, hash, message] of [
+    [previous, 'changed', 'settings differ'],
+    [{ ...previous, status: 'PASS' }, settingsHash, 'already reached'],
+    [{ ...previous, runs: [{ cleanup: { cleaned: false } }] }, settingsHash, 'cleanup unconfirmed'],
+    [{ ...previous, runs: [{ inGameObserved: true, cleanup: { cleaned: true } }] }, settingsHash, 'prior entry observed'],
+  ]) {
+    let blocked = false;
+    try { liveHistory(prior, hash); } catch (error) { blocked = error.message.includes(message); }
+    expect(blocked, `live history must block: ${message}`);
+  }
+
+  const gateDir = fs.mkdtempSync(path.join(os.tmpdir(), 'l2-launcher-offline-'));
   try {
-    fs.mkdirSync(path.join(gateDir, 'evidence'), { recursive: true });
-    fs.mkdirSync(path.join(gateDir, '.benchmark-tools'), { recursive: true });
-    fs.writeFileSync(path.join(gateDir, '.benchmark-tools', 'x.txt'), 'x', 'utf8');
-    fs.writeFileSync(path.join(gateDir, '.benchmark-tools', 'VERSION'), '6.0.0\n', 'utf8');
-    expect(readToolsRevision(gateDir) === '6.0.0', 'tools revision is read from VERSION');
-    writeJson(path.join(gateDir, 'evidence', 'local.json'), {
-      status: 'PASS',
-      toolsRevision: '6.0.0',
-      toolsHash: toolsHash(gateDir),
-      fingerprint: { sources: 'a' },
-    });
-    writeJson(path.join(gateDir, 'evidence', 'review.json'), {
-      fingerprint: { sources: 'b' },
-      verdict: 'no checklist violations',
-      findings: [],
-    });
-    let staleFailed = false;
-    try {
-      gate(gateDir);
-    } catch {
-      staleFailed = true;
+    const revision = 'test-revision';
+    for (const dir of ['.benchmark-tools', 'benchmark-tools', 'dist', 'src']) {
+      fs.mkdirSync(path.join(gateDir, dir));
     }
-    expect(staleFailed, 'stale review fingerprint must fail gate');
+    fs.writeFileSync(path.join(gateDir, '.benchmark-tools', 'VERSION'), revision);
+    const repoVersion = path.join(gateDir, 'benchmark-tools', 'VERSION');
+    fs.writeFileSync(repoVersion, revision);
+    fs.writeFileSync(path.join(gateDir, 'dist', 'index.js'), '');
+    const sourceFile = path.join(gateDir, 'src', 'index.ts');
+    fs.writeFileSync(sourceFile, '');
+    const forbiddenAccesses = [];
+    const originals = {};
+    // Guard the real offline entry points in-process. Stub only the compile/install checks;
+    // do not start a child, create a protocol fixture, or write a .env file.
+    for (const method of ['existsSync', 'readFileSync', 'openSync']) {
+      originals[method] = fs[method];
+      fs[method] = (file, ...args) => {
+        if (typeof file === 'string' && path.basename(file).toLowerCase() === '.env') {
+          forbiddenAccesses.push(method);
+          throw new Error('offline path touched .env');
+        }
+        return originals[method](file, ...args);
+      };
+    }
+    try {
+      const opts = { repo: gateDir };
+      const { toolsHash: hash, toolsRevision, ...client } = offlineIdentity(gateDir, opts);
+      const localValue = await local(gateDir, opts, async (checks, name, command, args, options) => {
+        const stdout = name === 'selftest' ? 'self-tests: 12/12' : name === 'listing-compare' ? '17/17' : '';
+        const result = { code: 0, stdout, stderr: '', elapsedMs: 0, timedOut: false };
+        addCheck(checks, name, [command, ...args].join(' '), { ...result, ok: options.accept?.(result) ?? true });
+        return result;
+      });
+      expect(toolsRevision === revision && hash === localValue.toolsHash, 'offline tools identity');
+      expect(localValue.status === 'PASS' && localValue.checks.length === 6, 'offline local checks recorded');
+      expect(Object.keys(client).sort().join(',') === 'dist,manifest,sources', 'offline identity has no settings');
+      expect(JSON.stringify(client) === JSON.stringify(localValue.fingerprint), 'local fingerprint matches offline identity');
+      const reviewFile = path.join(gateDir, 'evidence', 'review.json');
+      const review = { schema: EVIDENCE_SCHEMA, toolsRevision, toolsHash: hash, fingerprint: client,
+        verdict: 'no checklist violations', findings: [] };
+      const gateRejects = (message) => {
+        try { verifyGateEvidence(gateDir, gateDir); } catch (error) { return error.message.includes(message); }
+        return false;
+      };
+      writeJson(reviewFile, { ...review, toolsHash: 'wrong' });
+      expect(gateRejects('review tools do not match'), 'stale review tools must fail gate');
+      writeJson(reviewFile, { ...review, fingerprint: { ...client, sources: 'wrong' } });
+      expect(gateRejects('review fingerprint does not match'), 'stale review fingerprint must fail gate');
+      writeJson(reviewFile, review);
+      expect(verifyGateEvidence(gateDir, gateDir).status === 'PASS', 'matching offline evidence passes gate validation');
+      fs.writeFileSync(sourceFile, '// changed');
+      expect(gateRejects('sources changed'), 'changed sources must fail gate');
+      fs.writeFileSync(repoVersion, 'newer-revision');
+      expect(gateRejects('tools revision mismatch'), 'stale repository tools revision must fail gate');
+    } finally {
+      Object.assign(fs, originals);
+    }
+    expect(forbiddenAccesses.length === 0, 'offline acceptance, identity and gate must not try to open or check .env');
   } finally {
     fs.rmSync(gateDir, { recursive: true, force: true });
   }
@@ -901,7 +984,7 @@ function parseArgs(argv) {
 async function main() {
   const { command, positional, options } = parseArgs(process.argv.slice(2));
   if (!command) {
-    console.error('usage: launcher.cjs selftest | prepare <run> [--cache cold-online|seeded-offline] [--repo <repo>] | local <run> [--repo <repo>] | gate <run> | live <run> --mode dev|one [--command dev] [--repo <repo>] | fingerprint <run> [--repo <repo>]');
+    console.error('usage: launcher.cjs selftest | prepare <run> [--cache cold-online|seeded-offline] [--repo <repo>] | local <run> [--repo <repo>] | gate <run> [--repo <repo>] | live <run> --mode dev|one [--command dev] [--repo <repo>] | fingerprint <run> [--repo <repo>]');
     process.exitCode = 2;
     return;
   }
@@ -913,13 +996,16 @@ async function main() {
       if (!positional[0]) throw new Error('prepare requires a run directory');
       await prepare(positional[0], options);
       break;
-    case 'local':
+    case 'local': {
       if (!positional[0]) throw new Error('local requires a run directory');
-      await local(positional[0], options);
+      const result = await local(positional[0], options);
+      console.log(`local: ${result.status} (${result.checks.filter((check) => check.result === 'ok').length}/${result.checks.length} checks)`);
+      if (result.status !== 'PASS') process.exitCode = 1;
       break;
+    }
     case 'gate':
       if (!positional[0]) throw new Error('gate requires a run directory');
-      gate(positional[0]);
+      gate(positional[0], options);
       break;
     case 'live':
       if (!positional[0]) throw new Error('live requires a run directory');
@@ -927,7 +1013,7 @@ async function main() {
       break;
     case 'fingerprint':
       if (!positional[0]) throw new Error('fingerprint requires a run directory');
-      fingerprintCommand(positional[0], options);
+      console.log(JSON.stringify(offlineIdentity(positional[0], options), null, 2));
       break;
     default:
       throw new Error(`unknown command: ${command}`);

@@ -12,8 +12,8 @@ node .benchmark-tools/launcher.cjs local <run>
 ```
 
 `local` runs `npm ci → typecheck → selftest → build → import-check → listing comparison` and writes
-one `evidence/local.json` that binds the results to the source fingerprint. It starts no client
-process and runs no synthetic protocol session. A fixed tool that runs such a scenario is
+one `evidence/local.json` that binds the results to the client and tools identity. It does not
+access `.env`, start a client process, or run a synthetic protocol session. A fixed tool that runs such a scenario is
 incompatible with the server-only policy: do not invoke it and mark the series `BLOCKED`.
 
 ## Required checks

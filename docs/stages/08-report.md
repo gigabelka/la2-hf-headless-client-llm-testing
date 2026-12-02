@@ -10,7 +10,8 @@ Save `RUN_REPORT.md` in the run directory. Include:
 
 - result path, environment and model versions, plan revision, final status, total run time;
 - `plan-revision`, `tool-policy`, `tools-revision`, `tools-hash`, `cache-policy`;
-- the full series key;
+- the full series key, including the settings hash from live evidence; if not launched, mark
+  the hash unavailable and do not compare with live series;
 - the subagent roles that ran (in Lite: the single reviewer only);
 - a table with each command, elapsed time, exit code, and observed result;
 - wall-time breakdown into dependency installation, tool preparation/authoring, local checks,

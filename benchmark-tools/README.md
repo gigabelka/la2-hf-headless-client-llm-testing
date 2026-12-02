@@ -51,11 +51,16 @@ A run that contains or invokes such a tool is `BLOCKED`.
   values, preserve the absence of `L2_GAME_IP`, stop the process tree upon a complete standalone
   `IN_GAME` line, and write redacted entry evidence. On timeout it kills the process tree and
   confirms cleanup.
+- `prepare`, `local`, `gate`, and `fingerprint` do not access `.env`; `live` reads it only once
+  after the gate. Evidence schema 2 binds local/review to the three client digests and the fixed
+  tools revision/hash. Live evidence records the accepted identity and a separate settings hash,
+  not the raw settings. Retry evidence is appended only within the same settings series.
 - `launcher.cjs local` runs `npm ci → typecheck → selftest → build → import-check → listing
   comparison` and writes one `evidence/local.json`. It starts no client process.
 - `launcher.cjs selftest` checks in-process functions only: the report parser, entry-line
-  detection, redaction, live mode selection, and the gate's fingerprint refusal. It starts no child
-  process, so process-tree cleanup and active-client detection are not covered by it.
+  detection, redaction, live mode selection, the gate's identity checks, and offline `.env` isolation.
+  It starts no child process, so process-tree cleanup and active-client detection are not covered
+  by it.
 - `import-check.mjs` parses emitted `dist/**/*.js` with the TypeScript compiler API and verifies
   every relative module specifier.
 - `seed-cache.cjs` optionally populates `<repo>/.benchmark-cache/npm`.

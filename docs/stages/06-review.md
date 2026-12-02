@@ -29,9 +29,12 @@ static/compile checks, the non-networked missing-setting case, and code inspecti
 
 - Return findings in severity order with file and line, the requirement, and any missing evidence,
   or `no checklist violations`.
-- Persist the verdict verbatim in `evidence/review.json`, including the matching fingerprint.
+- Persist the verdict verbatim in schema-2 `evidence/review.json`, including the matching
+  fingerprint (`sources`, `manifest`, `dist`), `toolsRevision`, and `toolsHash`. Do not read `.env`.
 - Resolve findings, repeat permitted local checks, and obtain a new verdict bound to the new fingerprint.
-- `launcher gate` refuses a review whose fingerprint does not match the current client.
+- `launcher gate` refuses a review whose fingerprint or tools identity does not match local results
+  and the current run. An accepted review uses the verdict `no checklist violations` with empty
+  `findings`.
 
 If independent review is unavailable, report full acceptance as `BLOCKED`. Do not open sockets
 without a matching review. Continue to [live](07-live.md).

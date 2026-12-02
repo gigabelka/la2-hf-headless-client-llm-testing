@@ -2,6 +2,9 @@
 
 Parent: [PLANE.md](../../PLANE.md). This file is subordinate to `PLANE.md`.
 
+This stage is for benchmark acceptance only. A request to log in and stay online follows the
+[persistent server session](../../PLANE.md#persistent-server-session) workflow instead.
+
 ## Gate
 
 ```sh
@@ -10,13 +13,20 @@ node .benchmark-tools/launcher.cjs live <run> --mode dev
 ```
 
 `gate` refuses when local evidence is not `PASS`, the review is missing, the review fingerprint
-does not match, the fixed tools changed, the tools revision changed, or another client is active.
+or tools identity does not match, the fixed tools changed, the tools revision changed, or another
+client is active. The gate never opens `.env`. After the gate succeeds, `live` reads `.env` once,
+uses that snapshot for the child environment, and records its separate `serverSettingsHash` in live
+evidence. A retry in the same directory must match the prior live settings hash. The launcher
+retains the attempted runs in `evidence/live.json` and writes each
+`evidence/live-dev-<attempt>.json` separately. It refuses to retry once entry was observed or
+process-tree cleanup was not confirmed.
 
 ## Launcher verification
 
 `launcher.cjs selftest` exercises in-process functions only: report parsing, standalone entry-line
 detection, redaction, live mode selection, the settings-hash composition, and the gate's
-fingerprint and tools-revision refusal. It starts no child process. Process-tree cleanup is
+fingerprint and tools-revision refusal. It also checks in-process that the offline evidence paths
+do not access `.env`. It starts no child process. Process-tree cleanup is
 confirmed by the real live run before its entry evidence is accepted, and active-client refusal is
 covered by `gate`. The benchmark runs no synthetic process tree and no synthetic dispatch; record
 anything not observed as unverified.
