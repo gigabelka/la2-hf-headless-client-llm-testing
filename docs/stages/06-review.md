@@ -26,6 +26,10 @@ Repeat only: <previous review, baseline identity, full diff, affected checklist 
 Keep exact commands and full output in the evidence; don't paste the logs, sources, or entire
 specification into the assignment. Never include `.env` or secrets.
 
+Start the [review round timer](00-run-scope.md#timing) just before dispatch and stop the
+interval when the verdict returns. Record the handoff separately. If the runtime does not
+expose reviewer input/output usage, mark each missing count `unavailable` with the reason.
+
 ## Review
 
 Compare the supplied identity with the original local evidence and check that all required
@@ -39,6 +43,9 @@ login/game transitions and edge branches, timers/cleanup, reporting, and secret 
 Read the relevant specification sections, not the whole specification. Explicitly verify all four
 [stage 04 invariants](04-fsm.md#invariants) for the unknown budget (including non-ping `0xFE`),
 `statePath` and watchdog notes, ordered PASS artifacts, and block alignment in all login states.
+Trace packet dispatch and each FSM timer callback (including the GameGuard timeout) to verify
+that any thrown exception reaches the same single-settlement failure and cleanup path. Explicit
+checks for expected errors alone do not satisfy this requirement.
 
 For `fixed`, inspect the startup path to confirm missing settings are rejected before socket
 creation; label the runtime case unverified. For `generated`, check the non-networked

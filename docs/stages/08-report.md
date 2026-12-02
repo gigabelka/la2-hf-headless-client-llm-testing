@@ -24,8 +24,10 @@ Save `RUN_REPORT.md` in the run directory. Include:
   benchmark run;
 - `tool-preparation-ms` (copy plus permitted verification) and `tool-authoring-ms` (`0` under fixed);
 - the review verdict and its matching fingerprint, the number and duration of review rounds,
-  and reviewer input/output token counts when available (label unavailable counts as such);
-- which checks were repeated and why;
+  and reviewer input/output token counts; mark each missing duration or count `unavailable`
+  with its reason;
+- which checks were repeated and why; count one-shot environment repeats separately from
+  client/live retries, and report approval wait separately from command duration if measured;
 - fixes or simplifications and any conditions still unverified;
 - initial and final `git status --short --branch` and `git rev-parse HEAD`; confirm that `.env`,
   the Git index, and the user's files were preserved.
@@ -36,7 +38,7 @@ was removed for clean delivery or retained unchanged for offline inspection, per
 Treat npm notices on stderr as informational unless a check actually failed. An unknown packet
 within the applicable budget is not itself a failure. No final client report is expected after a
 forced stop on entry. If not observed, mark early `UserInfo`, the reason for leaving `WAIT_GG_AUTH`,
-and `encryptionFlag` unverified. Report unavailable measurements as unavailable, not zero.
+and each missing [final report field](07-live.md#live-acceptance) unverified. Report unavailable measurements as unavailable, not zero.
 
 ## Verdict
 

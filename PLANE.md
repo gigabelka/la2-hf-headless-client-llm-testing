@@ -39,15 +39,16 @@ planRevision + toolPolicy + toolsRevision + cachePolicy
 + Node.js + npm + OS + model + serverSettingsHash
 ```
 
-The current `plan-revision` is `10`. Record it as `plan-revision: 10`. `tools-revision` is the value
+The current `plan-revision` is `11`. Record it as `plan-revision: 11`. `tools-revision` is the value
 of `benchmark-tools/VERSION` copied into the run. The retained specification snapshot under
 `docs/spec/` originates from plan revision 4 (commit `275a53b`) and is not regenerated with every
 plan revision; `PLANE.md` wins on any conflict.
 
 Compare total run times only inside a series whose complete key matches. `fixed` and `generated`
 runs are different series even on the same plan revision. `cold-online` and `seeded-offline` are
-different subseries. The target Node.js version is `24.15.0`; a newer `24.x` is recorded and marked
-incomparable with the `24.15.0` series.
+different subseries. Comparative runs require exactly Node.js `24.15.0`; otherwise report
+`BLOCKED` at preflight. Use a newer `24.x` only for an explicitly requested out-of-series run,
+record its exact version and mark it `incomparable`.
 
 ## Live settings
 
@@ -137,7 +138,8 @@ and setup); inspect the extracted files in the run directory when code is needed
 [`listings.md`](docs/spec/listings.md). Read [module contracts](docs/spec/contracts.md),
 [packet pipeline](docs/spec/pipeline.md), [timeouts](docs/spec/timeouts.md),
 [login protocol](docs/spec/protocol-login.md), and [game protocol](docs/spec/protocol-game.md)
-while implementing the FSMs. Read [troubleshooting](docs/spec/troubleshooting.md) only on failure.
+while implementing the FSMs. Use the [stage 04 reading list](docs/stages/04-fsm.md#read) for
+the specific FSM prose ranges in the mixed listings document. Read [troubleshooting](docs/spec/troubleshooting.md) only on failure.
 Do not construct synthetic fixtures or dispatch inputs. Use `Grep` for a single value; do not load
 the whole specification.
 

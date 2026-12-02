@@ -20,6 +20,10 @@ Only four files are authored in this stage:
 - [Timeouts and liveness](../spec/timeouts.md) for budgets, no-progress timers, and cleanup.
 - [Login protocol](../spec/protocol-login.md) and [game protocol](../spec/protocol-game.md) for
   field layouts and state transitions.
+- In the mixed listings document, read only the [DebugTools prose](../spec/listings.md#L734-L737)
+  and the [report and socket-phase prose](../spec/listings.md#L910-L944) for artifact order,
+  the 128-byte modulus check, and `14/14`. Under `fixed`, skip fenced code and inspect
+  extracted files when code is needed.
 - [Opcode map](../spec/opcodes.md) for both direction maps.
 - [Troubleshooting](../spec/troubleshooting.md) on failure. Do not construct synthetic fixtures or
   dispatch inputs.
@@ -38,8 +42,11 @@ Only four files are authored in this stage:
   extensions on relative source imports.
 - Print `IN_GAME` exactly once, from the game stage, and clear the 45 s watchdog synchronously.
 - Clear per-state timers, the watchdog, and keepalive timers before resolving.
-- Guard each state transition with `assertState`, and route exceptions from timer callbacks through
-  the same single-settlement failure path as packet callbacks.
+- Guard each state transition with `assertState`. Catch exceptions at the outer boundary of
+  packet dispatch and every FSM timer callback, even when expected parse or decrypt failures
+  already call the failure handler. Route caught exceptions through the same single-settlement
+  failure and cleanup path. A shared wrapper is sufficient; do not duplicate catches in each
+  inner handler.
 - Check the remaining byte count before reading or skipping fixed-size fields. The supplied
   `PacketReader.readBytes()` and `skip()` do not themselves establish that enough bytes remain:
   reject truncated Init, CryptInit, and every 21-byte ServerList record.

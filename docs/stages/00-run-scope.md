@@ -7,8 +7,9 @@ Parent: [PLANE.md](../../PLANE.md). This file is subordinate to `PLANE.md`.
 1. Before creating the run directory, start the total timer and run `node --version` and
    `npm --version`. Record the actual versions, absolute repository path, OS, model, run mode,
    plan revision, `tool-policy`, `tools-revision`, and `cache-policy`. The target Node.js version
-   is `24.15.0`; a run on a newer `24.x` is incomparable with the `24.15.0` series. If the
-   comparable runtime is required and unavailable, report `BLOCKED` before creating the run.
+   is exactly `24.15.0` for comparative runs. If unavailable, report `BLOCKED` before creating
+   the run directory. Use a newer `24.x` only for an explicitly requested out-of-series run;
+   record the exact version and mark the run `incomparable`.
 2. Create a unique, empty directory in a writable temporary location. If subagents can only access
    the project workspace, use `<repo-root>/build/llm-runs/` and record the absolute path. Keep the
    directory for inspection.
@@ -46,11 +47,26 @@ series. Use the current `plan-revision` from [PLANE.md](../../PLANE.md#series-ke
 
 ## Execution environment
 
-On Windows, `launcher: spawn EPERM` can indicate a restriction on child-process creation or piped
+On Windows, DSH `workspace-write` can block the launcher's child processes. In the reported
+run, `prepare`, `local` and `gate` hit this restriction; `live` ran with approval on its first
+attempt. Recognize these symptoms:
+
+| Stage | Typical symptom | Operation |
+| --- | --- | --- |
+| `prepare`, `local` | `launcher: spawn EPERM` | Launching child processes with piped stdio |
+| `gate` | `cannot verify active clients: spawnSync powershell EPERM` | Active-client inspection via PowerShell |
+| `live` | `spawn EPERM` | Launching the live client |
+
+`launcher: spawn EPERM` can indicate a restriction on child-process creation or piped
 stdio. Sandbox `Access denied` from OS or process queries is also an environment restriction,
 not a client defect; never treat failed process inspection as proof that no client is running.
-This may surface in `prepare`, `local`, `gate` (including its active-client check), or
-`live`. Record the failed command and output. If the restriction is confirmed and the process
+If `Get-CimInstance` is denied while collecting OS metadata, record `[System.Environment]::OSVersion`
+and identify it as the source. A denied active-client query instead leaves the gate unpassed.
+
+If the runner is already known to require approval for a stage command, request it upfront for
+that specific command, after its prerequisites are met. Do not combine approvals across local
+acceptance, independent review, the gate, and live authorization. Otherwise, record the failed
+command and output. If the restriction is confirmed and the process
 state is known, retry the same command once through the platform's explicit, one-shot approval
 flow, with a specific justification. Do not retry around an approval denial, change the copied
 tools, or substitute direct client execution. Apply the separate [live authorization and retry
@@ -58,12 +74,16 @@ rules](07-live.md) to `live`; if the required step cannot proceed, report `BLOCK
 
 ## Timing
 
-Use one orchestrator-side monotonic clock across stages (for example, a stopwatch in a persistent
-shell or controller). Record total time from before preflight through completion of the report.
+Use one orchestrator-side monotonic clock across stages. For PowerShell, start
+`$timer = [System.Diagnostics.Stopwatch]::StartNew()` in a persistent controller and record
+`$timer.Elapsed.TotalMilliseconds` at each boundary; do not start a new timer per shell call.
+`Get-Date` is not a monotonic substitute. Record total time from before preflight through completion of the report.
 For fixed tools, measure `tool-preparation-ms` from immediately before copying the tools through
 the end of their permitted verification, excluding client extraction and dependency installation.
 For generated tools, measure `tool-authoring-ms` from the first tool prompt through verification.
-Record each review round from dispatch to returned verdict, and time the handoff separately.
+Take a monotonic reading immediately before each review dispatch and as soon as the verdict is
+returned; subtract the readings. Time the handoff separately. Record approval wait separately
+from command execution if measured; the continuous total still includes the wait.
 Keep ISO timestamps for chronology only. If a duration could not be measured, record `unavailable`
 with the reason; do not reconstruct it from mtimes. See [reporting](08-report.md).
 
@@ -72,11 +92,11 @@ with the reason; do not reconstruct it from mtimes. See [reporting](08-report.md
 Use `npm.cmd` in PowerShell if execution of `npm.ps1` is restricted. Keep the writable cache inside
 the run directory and use the manifest's exact pinned versions.
 
-- `cache-policy: cold-online` (control):
+- `cache-policy: cold-online` (default for a clean checkout; no seed is shipped):
   `npm install --cache .npm-cache --no-audit --no-fund` to create `package-lock.json`.
-- `cache-policy: seeded-offline` (fast):
+- `cache-policy: seeded-offline` (only with a prepared seed):
   copy `<repo-root>/.benchmark-cache/npm` to `<run>/.npm-cache`, then run
-  `npm install --offline --cache .npm-cache --no-audit --no-fund`. If the seed is incomplete,
+  `npm install --offline --cache .npm-cache --no-audit --no-fund`. If the requested seed is missing or incomplete,
   fall back to `cold-online`, record the fallback, and keep the run in the `cold-online` subseries.
 - On registry failure (`ENOTFOUND`, network `EACCES`), seed the cache from available metadata and
   tarballs and retry `--offline`. If the cache is still incomplete, use approved registry access

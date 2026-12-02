@@ -53,7 +53,8 @@ action and stated reason, and request any specific confirmation required by the 
 confirmation does not itself guarantee that the platform will approve a subsequent execution.
 On Windows, classify confirmed `spawn EPERM` or process-inspection denial under sandbox as an
 environment restriction. Follow the [one-shot approval rule](00-run-scope.md#execution-environment);
-never skip the active-client check or retry when the prior process state is unknown.
+never skip the active-client check or retry when the prior process state is unknown. Gate
+approval does not authorize `live`; request any required live approval only after the gate passes.
 
 ## Live acceptance
 
@@ -67,7 +68,10 @@ anything not observed as unverified, not failed. The 45-second entry watchdog re
 
 The fixed launcher captures the entry line, stops the client process tree, and records the matching
 fingerprint and entry evidence. The client specification's keepalive behavior remains implemented,
-but it is not checked after entry in this benchmark.
+but it is not checked after entry in this benchmark. The entry marker does not verify final
+report fields (`gameHost`, `gamePort`, `serverId`, `charCount`, `ggSkipped`, `encryptionFlag`,
+`pingsAnswered`). Mark each field without separately captured evidence as `unverified`; a
+configured value is not proof of the negotiated result. Do not extend the run to collect them.
 
 ## Server failures
 

@@ -7,9 +7,11 @@ Parent: [PLANE.md](../../PLANE.md). This file is subordinate to `PLANE.md`.
 Under `tool-policy: fixed`:
 
 ```sh
-node .benchmark-tools/launcher.cjs prepare <run> --cache cold-online|seeded-offline
+node .benchmark-tools/launcher.cjs prepare <run> --cache cold-online
 node .benchmark-tools/listings.cjs compare <repo-root> <run> --group all
 ```
+
+Use `--cache seeded-offline` instead only with a prepared seed, per [stage 00](00-run-scope.md#dependency-installation). Record the effective policy from prepare evidence.
 
 `prepare` extracts the scaffold group, starts `npm install`, extracts the crypto and network
 groups, compares all 17 files, waits for installation, and runs `npm run typecheck`. Continue when
