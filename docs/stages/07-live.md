@@ -67,8 +67,18 @@ substitute a simulated server or a synthetic run. Keep credentials and session d
 
 ## Retrying before entry
 
-If a live attempt fails before `IN_GAME`, record the last state and sanitized notes, diagnose with
-[`debug-l2`](../../.claude/skills/debug-l2/SKILL.md), and apply the existing local and review gates
-after changes. Stop retrying invalid credentials, an unreachable server, or a network restriction
-unless a change can resolve the blocker. Once `IN_GAME` is observed, stop and report immediately;
-no retry or additional check follows.
+If a live attempt fails before `IN_GAME`, record the last state and sanitized notes, then diagnose
+with [`debug-l2`](../../.claude/skills/debug-l2/SKILL.md). If a fix changes the client, refresh the
+applicable local evidence and obtain a fresh [review verdict](06-review.md#repeat-review). Under
+`tool-policy: fixed`, budget a full `launcher local` plus that review round. Avoid rerunning the
+same local commands separately unless needed to diagnose a specific failure. The round can use the
+same reviewer; it is not another required Lite role.
+
+Rerun the pre-network gate for the current evidence. `live` computes the settings hash again at
+the authorized launch and compares it with the previous attempt. Preserve the prior live-attempt
+evidence; use a new run directory if the settings hash changes. A matching settings hash does
+not verify account identity.
+
+Do not retry after unconfirmed process cleanup. Stop retrying invalid credentials, an unreachable
+server, or a network restriction unless a change can resolve the blocker. Once `IN_GAME` is
+observed, stop and report immediately; no retry or additional check follows.

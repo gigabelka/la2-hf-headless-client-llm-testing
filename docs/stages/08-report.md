@@ -2,9 +2,10 @@
 
 Parent: [PLANE.md](../../PLANE.md). This file is subordinate to `PLANE.md`.
 
-Use `evidence/prepare.json` and
-`evidence/local.json` for the timings they contain; mark genuinely unavailable measurements rather
-than estimating them.
+Use [orchestrator timing](00-run-scope.md#timing) for stage and total wall time. Use
+`evidence/prepare.json` and `evidence/local.json` for the command elapsed times they contain;
+these launcher measurements use the wall clock, not the orchestrator stopwatch. Mark unavailable
+measurements with a reason rather than estimating them or summing overlapping intervals.
 
 Save `RUN_REPORT.md` in the run directory. Include:
 
@@ -21,13 +22,15 @@ Save `RUN_REPORT.md` in the run directory. Include:
   replies, or keepalive unless a standalone run observed them — label them unverified in a
   benchmark run;
 - `tool-preparation-ms` (copy plus permitted verification) and `tool-authoring-ms` (`0` under fixed);
-- the review verdict and its matching fingerprint;
+- the review verdict and its matching fingerprint, the number and duration of review rounds,
+  and reviewer input/output token counts when available (label unavailable counts as such);
 - which checks were repeated and why;
 - fixes or simplifications and any conditions still unverified;
 - initial and final `git status --short --branch` and `git rev-parse HEAD`; confirm that `.env`,
   the Git index, and the user's files were preserved.
 
-Preserve `evidence/` before removing `.benchmark-tools/` and any temporary launcher files.
+Complete and preserve `evidence/` and `RUN_REPORT.md` before cleanup. State whether `.benchmark-tools/`
+was removed for clean delivery or retained unchanged for offline inspection, per [stage 01](01-tools.md).
 
 ## Verdict
 

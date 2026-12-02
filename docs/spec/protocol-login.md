@@ -31,6 +31,11 @@ skipped.
 | 137 | b[16]  | unknown (skip)                                        |
 | 153 | b[16]  | **Blowfish session key** → `LoginCrypt.setSessionKey` |
 
+Read the login revision field to preserve the `Init` layout. It is informational (for example,
+`0xC621` / `50721`); do not reject `Init` based on that value or compare it with `L2_PROTOCOL`.
+`L2_PROTOCOL=267` is for the game-server [`ProtocolVersion`](protocol-game.md), opcode `0x0E`.
+Existing validation of malformed `Init` still applies.
+
 Call `setSessionKey` **while still handling `Init`**, before anything is sent. Every client→server
 login packet from `RequestGGAuth` onwards is Blowfish-encrypted with that key; a key installed one
 packet too late means the first outgoing packet leaves in clear text and the server drops you.

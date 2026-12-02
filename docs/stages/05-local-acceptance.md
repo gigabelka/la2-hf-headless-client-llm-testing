@@ -33,7 +33,8 @@ them as unverified.
 
 `evidence/local.json` must contain the tool policy, tools hash, cache policy, fingerprint, the
 check table with commands and exit codes, and `status: PASS` only when every check passed. Keep
-the evidence package intact for the reviewer. Do not include `.env` values; the launcher redacts
+the evidence package intact for the reviewer. An `npm notice` or dotenv tip alone is not a failure;
+use the exit status and required result markers. Keep diagnostics in the saved output. Do not include `.env` values; the launcher redacts
 secret settings.
 
 If a check fails, fix the client or the environment and rerun `launcher local`. Do not proceed to

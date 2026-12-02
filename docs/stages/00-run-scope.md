@@ -4,11 +4,11 @@ Parent: [PLANE.md](../../PLANE.md). This file is subordinate to `PLANE.md`.
 
 ## Workspace
 
-1. Start a monotonic total timer and record stage durations as they finish, including tool
-   preparation and review wait. Record the absolute repository path, Node.js and npm versions, OS, model, run mode, plan
-   revision, `tool-policy`, `tools-revision`, and `cache-policy`. Compare total run times only
-   inside a series whose full key matches. The target Node.js version is `24.15.0`; a newer
-   `24.x` is recorded and marked incomparable with the `24.15.0` series.
+1. Before creating the run directory, start the total timer and run `node --version` and
+   `npm --version`. Record the actual versions, absolute repository path, OS, model, run mode,
+   plan revision, `tool-policy`, `tools-revision`, and `cache-policy`. The target Node.js version
+   is `24.15.0`; a run on a newer `24.x` is incomparable with the `24.15.0` series. If the
+   comparable runtime is required and unavailable, report `BLOCKED` before creating the run.
 2. Create a unique, empty directory in a writable temporary location. If subagents can only access
    the project workspace, use `<repo-root>/build/llm-runs/` and record the absolute path. Keep the
    directory for inspection.
@@ -42,7 +42,28 @@ Never compare a `fixed` run with a `generated` run, or a `cold-online` run with 
 the login and game server settings, including the literal `L2_GAME_IP` value (empty when unset);
 credentials are excluded. Compute it only at authorized live launch, not during offline setup or
 review. If no launch was attempted, mark the hash unavailable and do not compare the run with live
-series. The current `plan-revision` is `8`.
+series. Use the current `plan-revision` from [PLANE.md](../../PLANE.md#series-key).
+
+## Execution environment
+
+On Windows, `launcher: spawn EPERM` can indicate a restriction on child-process creation or piped
+stdio. This may surface in `prepare`, `local`, `gate` (including its active-client check), or
+`live`. Record the failed command and output. If the restriction is confirmed and the process
+state is known, retry the same command once through the platform's explicit, one-shot approval
+flow, with a specific justification. Do not retry around an approval denial, change the copied
+tools, or substitute direct client execution. Apply the separate [live authorization and retry
+rules](07-live.md) to `live`; if the required step cannot proceed, report `BLOCKED`.
+
+## Timing
+
+Use one orchestrator-side monotonic clock across stages (for example, a stopwatch in a persistent
+shell or controller). Record total time from before preflight through completion of the report.
+For fixed tools, measure `tool-preparation-ms` from immediately before copying the tools through
+the end of their permitted verification, excluding client extraction and dependency installation.
+For generated tools, measure `tool-authoring-ms` from the first tool prompt through verification.
+Record each review round from dispatch to returned verdict, and time the handoff separately.
+Keep ISO timestamps for chronology only. If a duration could not be measured, record `unavailable`
+with the reason; do not reconstruct it from mtimes. See [reporting](08-report.md).
 
 ## Dependency installation
 

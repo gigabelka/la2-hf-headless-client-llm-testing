@@ -13,7 +13,9 @@ node .benchmark-tools/listings.cjs compare <repo-root> <run> --group all
 
 `prepare` extracts the scaffold group, starts `npm install`, extracts the crypto and network
 groups, compares all 17 files, waits for installation, and runs `npm run typecheck`. Continue when
-all 17 listings match and typecheck exits `0`.
+all 17 listings match and typecheck exits `0`. This early typecheck covers the extracted modules
+only, not the authored config, FSMs or entry point. Those are checked after stage 04 and again
+at [local acceptance](05-local-acceptance.md).
 
 Under `tool-policy: generated`, run the generated listing tool's extraction and comparison for the
 same groups. Share one listing tool across roles.
@@ -28,9 +30,10 @@ The 17 listings are:
   `src/crypto/GameCrypt.ts`, `src/crypto/selfTests.ts`, `src/selftest.ts`;
 - network (1): `src/net/Connection.ts`.
 
-Read the exact text from [setup](../spec/setup.md), [opcodes](../spec/opcodes.md), and
-[listings](../spec/listings.md). Do not retype listing bodies into the conversation: the extractor
-writes them. Normalize only line endings when comparing. Never overwrite an existing file.
+Under `fixed`, read the prose and tables in [setup](../spec/setup.md),
+[opcodes](../spec/opcodes.md), and [listings](../spec/listings.md) as needed. For code, inspect
+the extracted files, not the fenced listing bodies. Normalize only line endings when comparing.
+Never overwrite an existing file.
 
 ## Authored scaffold file
 

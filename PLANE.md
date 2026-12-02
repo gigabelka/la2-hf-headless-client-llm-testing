@@ -39,7 +39,7 @@ planRevision + toolPolicy + toolsRevision + cachePolicy
 + Node.js + npm + OS + model + serverSettingsHash
 ```
 
-The current `plan-revision` is `8`. Record it as `plan-revision: 8`. `tools-revision` is the value
+The current `plan-revision` is `9`. Record it as `plan-revision: 9`. `tools-revision` is the value
 of `benchmark-tools/VERSION` copied into the run. The retained specification snapshot under
 `docs/spec/` originates from plan revision 4 (commit `275a53b`) and is not regenerated with every
 plan revision; `PLANE.md` wins on any conflict.
@@ -131,7 +131,8 @@ only required subagent is the single independent reviewer in stage 06. Use
 ## Reading map
 
 Read this index and the stage you are executing. Under `tool-policy: fixed`, do not read or copy the
-17 listing bodies: [`listings.cjs`](benchmark-tools/listings.cjs) writes them from
+17 fenced listing bodies. Read the prose and tables in mixed sections (such as the opcode map
+and setup); inspect the extracted files in the run directory when code is needed. [`listings.cjs`](benchmark-tools/listings.cjs) writes them from
 [`setup.md`](docs/spec/setup.md), [`opcodes.md`](docs/spec/opcodes.md), and
 [`listings.md`](docs/spec/listings.md). Read [module contracts](docs/spec/contracts.md),
 [packet pipeline](docs/spec/pipeline.md), [timeouts](docs/spec/timeouts.md),

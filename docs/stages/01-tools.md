@@ -27,15 +27,16 @@ node <run>/.benchmark-tools/listings.cjs verify <repo-root>
 
 If the run directory is outside the repository, pass `--repo <repo-root>` to `launcher.cjs`.
 Record `tools-revision` from `VERSION` and `tools-hash` from `launcher.cjs fingerprint <run>`.
-The tools are harness code: exclude `.benchmark-tools/` from the client fingerprint and remove it
-before delivery only after `evidence/` and `RUN_REPORT.md` are complete.
+The tools are harness code, outside the client fingerprint. Remove them from a clean client
+delivery only after `evidence/` and `RUN_REPORT.md` are complete. In a retained run directory for
+offline inspection, keep the exact copy and record that choice in the report.
 
 The fixed tools are:
 
 | File | Contract |
 | --- | --- |
 | `listings.cjs` | `verify`, `extract`, `compare`, `list`, `manifest`, `selftest`. Reads the 17 listings from `docs/spec/setup.md`, `docs/spec/opcodes.md`, and `docs/spec/listings.md`. Fails on duplicate or missing headings, path escapes, symlinks, and overwrites. Normalizes only CRLF to LF. |
-| `launcher.cjs` | `selftest`, `prepare`, `local`, `gate`, `live`, `fingerprint`. `selftest` runs in-process checks only; `local` runs `npm ci → typecheck → selftest → build → import-check → listing comparison` without starting a client. One monotonic clock per stage; 120 s deadline; report parser; process detection and tree kill; allowlisted env injection; redacted evidence. |
+| `launcher.cjs` | `selftest`, `prepare`, `local`, `gate`, `live`, `fingerprint`. `selftest` runs in-process checks only; `local` runs `npm ci → typecheck → selftest → build → import-check → listing comparison` without starting a client. Monotonic live timing; 120 s deadline; report parser; process detection and tree kill; allowlisted env injection; redacted evidence. |
 | `import-check.mjs` | Parses `dist/**/*.js` with the TypeScript compiler API and verifies every relative module specifier resolves to an existing file. |
 | `seed-cache.cjs` | Optional. Populates `<repo>/.benchmark-cache/npm`. |
 

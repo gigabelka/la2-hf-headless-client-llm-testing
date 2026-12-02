@@ -29,7 +29,9 @@ Only four files are authored in this stage:
 - `Connection.send()` prepends the length; never add a second prefix.
 - `frame.subarray(2)` before decryption; parse from the start of the decrypted body.
 - Decrypt every encrypted body exactly once in arrival order, including ignored packets.
-- Per-state 15 s is a no-progress timer, reset on every successfully parsed frame, not a deadline.
+- Use the 15 s no-progress timer only in `WAIT_*` states other than `WAIT_GG_AUTH`. Reset it on
+  successfully parsed frames only in eligible states. Clear it on entry and never rearm it
+  in `IN_GAME`.
 - `WAIT_GG_AUTH` has one transition for a real response, silence, and an unexpected opcode;
   set `ggSkipped`, send response `0`, and redispatch once in `WAIT_LOGIN_OK`.
 - Use `import type` for shared types (`verbatimModuleSyntax`, TS1484) and explicit `.ts`

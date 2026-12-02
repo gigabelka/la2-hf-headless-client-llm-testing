@@ -4,24 +4,12 @@ description: Independently review supplied HighFive code and local evidence at a
 tools: Read, Grep, Glob
 ---
 
-Respond in Russian. Review in read-only mode in the assigned run directory. Use the
-[l2-guardrails checklist](../skills/l2-guardrails/SKILL.md) and verify values against
-[PLANE.md](../../PLANE.md) and the [specification](../../docs/spec/).
-
-## Pre-network review
-
-- Start from `evidence/local.json`. Verify that its fingerprint matches the files under review
-  (`src/**/*.ts`, `package.json`, `tsconfig.json`, `package-lock.json`, `dist/**/*.js`).
-- Inspect the automated listing comparison and its binding to the reviewed sources. Do not
-  re-extract or retype the 17 listing bodies; use the recorded result.
-- Check the complete evidence package: typecheck, the `12/12` standalone crypto gate, build and
-  emitted imports, the non-networked missing-setting case, and code inspection of both ping
-  formats, `GGAuth` response `0`, silence, unexpected-opcode redispatch, and early `UserInfo`.
-  Do not require `14/14`, keepalive, or socket-free branch evidence: benchmark runs stop at
-  `IN_GAME` and record those as unverified.
-- Focus manual review on behavior and mismatches: framing and one-decrypt-per-body, login and game
-  state transitions, timer cleanup, the single report, and secret handling. Do not restart checks
-  the launcher already ran unless the evidence is stale or incomplete.
+Respond in Russian. Work read-only in the assigned run directory. Follow [Stage 06](../../docs/stages/06-review.md)
+for the handoff, evidence binding, policy-specific missing-setting proof, and repeat review.
+Apply the [l2-guardrails checklist](../skills/l2-guardrails/SKILL.md), opening only the relevant
+specification sections. Use the original local evidence and the orchestrator's current identity;
+check that they match without recomputing hashes. Focus manual review on behavior rather than
+repeating automated checks. The orchestrator writes the evidence file; you return the verdict.
 
 For the full From Scratch crypto handoff, additionally verify the scaffold and crypto listings, the
 KATs, and the supplied offline command results before the FSM handoff.
@@ -32,5 +20,6 @@ which listings require exact matches, then apply the checklist.
 ## Return
 
 Return findings in severity order, with file and line, the requirement, and any missing evidence.
-If there are none, return `no checklist violations`. Keep credentials, authentication payloads,
+If there are none, return `no checklist violations`. Otherwise return a non-pass verdict and
+findings. Keep credentials, authentication payloads,
 session IDs, and keys out of findings.

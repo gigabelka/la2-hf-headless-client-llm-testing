@@ -218,11 +218,12 @@ L2_CHAR_SLOT=0            # Character slot index (0-based)
 L2_PROTOCOL=267           # HighFive protocol (this prompt targets 267 only)
 ```
 
-`config.ts` exports `loadConfig(): Config` (type from `src/types.ts`), loads these via `dotenv`,
+`config.ts` exports `loadConfig(): Config` (type from `src/types.ts`), loads these via `dotenv.config({ quiet: true })`,
 and throws a clear error naming any missing or invalid setting without exposing its value.
 Accept only complete decimal digits before calling `parseInt(value, 10)`. Then verify the result
 is a safe integer in range. Ports are `1–65535`, server IDs are `0–255`, the character slot is a
-nonnegative signed 32-bit integer, and the protocol is `267`. Credentials use printable ASCII
+nonnegative signed 32-bit integer, and `L2_PROTOCOL` is `267` for game `ProtocolVersion` only.
+Do not compare it with the login `Init` revision. Credentials use printable ASCII
 and the length limits above. Treat empty or whitespace-only required values as missing. Trim host
 values. `L2_GAME_IP` is optional and an empty value after trimming means unset. Use `.env.example`
 as the template. For a benchmark run, inject the source repository settings at launch

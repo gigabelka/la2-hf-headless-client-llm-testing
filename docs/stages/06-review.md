@@ -1,40 +1,83 @@
-# Stage 06 — One independent pre-network review
+# Stage 06 — Independent pre-network review
 
 Parent: [PLANE.md](../../PLANE.md). This file is subordinate to `PLANE.md`.
 
-In Lite the main agent delegates **one** independent read-only review to
-[`guardrails-reviewer`](../../.claude/agents/guardrails-reviewer.md) or to a general-purpose
-subagent with the same assignment. Do not launch `crypto-porter`, `fsm-builder`, or `run-debugger`
-in Lite.
+In Lite, delegate to one independent, read-only [`guardrails-reviewer`](../../.claude/agents/guardrails-reviewer.md)
+or a general-purpose subagent with the same assignment. A repeat round is not a new role.
+[Full](full-roles.md) retains its separate crypto handoff; [Existing client review](existing-review.md)
+retains its own scope and listing requirements.
 
-## Input package
+## Handoff
 
-Give the reviewer the run directory, the relevant specification sections, and one complete
-evidence package:
+For `tool-policy: fixed`, the orchestrator runs `node .benchmark-tools/launcher.cjs fingerprint <run>`
+and checks its `sources`, `manifest`, `dist`, `toolsRevision`, and `toolsHash` against
+`evidence/local.json`. If they disagree, refresh local acceptance before dispatch. For `generated`,
+use the assigned tool's evidence binding and the [generated-tool contract](01-tools.md#generated-tools-control).
+Then send the reviewer:
 
-- `evidence/local.json` (fingerprint, checks, tools hash, cache policy);
-- the listing comparison result;
-- the exact commands, exit codes, and output for local checks;
-- the client source under review.
+```text
+Run: <absolute path>; mode: <mode>; tool policy: <policy>
+Local evidence: <path to evidence/local.json>; current client/tool identity: <values>
+Local summary: <check → exit code → result, including 12/12 and listing result where required>
+Manual scope: <client paths and applicable l2-guardrails sections>
+Repeat only: <previous review, baseline identity, full diff, affected checklist items>
+```
 
-The reviewer checks that the evidence fingerprint matches the files under review, inspects the
-automated listing result and its binding, applies the [l2-guardrails checklist](../../.claude/skills/l2-guardrails/SKILL.md),
-and focuses manual review on behavior and mismatches.
+Keep exact commands and full output in the evidence; don't paste the logs, sources, or entire
+specification into the assignment. Never include `.env` or secrets.
 
-The reviewer must not require `14/14`, keepalive, or socket-free branch evidence: those are
-unobserved in a benchmark run and are reported unverified. Require only `12/12`, the
-static/compile checks, the non-networked missing-setting case, and code inspection.
+## Review
+
+Compare the supplied identity with the original local evidence and check that all required
+results are present. Use the saved listing, crypto, build, and import-check results; do not
+re-extract the listings, reread their fenced bodies under `fixed`, or rerun fresh checks.
+Open detailed output if evidence is missing, stale, or contradictory.
+
+On the first round, apply all applicable [l2-guardrails](../../.claude/skills/l2-guardrails/SKILL.md).
+Focus manual inspection on behavior not proven by local checks: framing and decryption,
+login/game transitions and edge branches, timers/cleanup, reporting, and secret handling.
+Read the relevant specification sections, not the whole specification.
+
+For `fixed`, inspect the startup path to confirm missing settings are rejected before socket
+creation; label the runtime case unverified. For `generated`, check the non-networked
+missing-setting execution evidence where required by the tool contract. Benchmark acceptance
+requires `12/12`, not `14/14`; unobserved runtime branches, ping replies, and keepalive are not
+proven by inspection. Do not request synthetic dispatch checks.
 
 ## Verdict
 
-- Return findings in severity order with file and line, the requirement, and any missing evidence,
-  or `no checklist violations`.
-- Persist the verdict verbatim in schema-2 `evidence/review.json`, including the matching
-  fingerprint (`sources`, `manifest`, `dist`), `toolsRevision`, and `toolsHash`. Do not read `.env`.
-- Resolve findings, repeat permitted local checks, and obtain a new verdict bound to the new fingerprint.
-- `launcher gate` refuses a review whose fingerprint or tools identity does not match local results
-  and the current run. An accepted review uses the verdict `no checklist violations` with empty
-  `findings`.
+The reviewer returns `no checklist violations` with no findings, or a non-pass verdict with
+findings in severity order (file and line, violated requirement or missing evidence). The
+**orchestrator**, not the reviewer, writes the verdict and findings verbatim to
+`evidence/review.json`. Successful fixed-tool schema-2 example:
 
-If independent review is unavailable, report full acceptance as `BLOCKED`. Do not open sockets
-without a matching review. Continue to [live](07-live.md).
+```json
+{
+  "schema": 2,
+  "reviewer": "guardrails-reviewer",
+  "toolsRevision": "<from local evidence>",
+  "toolsHash": "<from local evidence>",
+  "fingerprint": {
+    "sources": "<sources digest>",
+    "manifest": "<manifest digest>",
+    "dist": "<dist digest>"
+  },
+  "verdict": "no checklist violations",
+  "findings": []
+}
+```
+
+A non-pass review must not use the success verdict. `launcher gate` checks the current files,
+local `PASS`, matching fingerprint and tool identity, and the exact success verdict with empty
+`findings`. It does not replace independent review. If independent review is unavailable,
+report full acceptance as `BLOCKED`; do not open sockets without a matching review.
+
+## Repeat review
+
+After changing the client, refresh applicable local evidence and obtain a fresh verdict bound to
+the new fingerprint. When possible, continue with the same reviewer. Provide the previous review
+and complete diff against its verified baseline, including additions and deletions. The run
+may be outside Git or ignored; do not assume `git diff` includes its files. Review the changes,
+affected checklist items, and fresh evidence, then return a verdict for the entire new identity.
+If the prior reviewer or reliable baseline/diff is unavailable, or the impact cannot be bounded,
+perform a full independent review. Continue to [live acceptance](07-live.md) only after clearance.

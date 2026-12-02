@@ -23,17 +23,19 @@ of a silent 60-second hang. These numbers are part of the spec — use them as w
   `ggSkipped = true` and send response `0`. After sending, redispatch any unexpected packet once
   in `WAIT_LOGIN_OK` using its already-decoded body. This overrides the unknown-packet rule in
   `WAIT_GG_AUTH` and lets a triggering `LoginFail` reach the normal failure handler.
-- **The per-state 15 s budget is a no-progress timer, not a deadline.** Restart it on every frame
-  the client successfully parses in that state — an unknown packet it drops and a ping it answers
-  included. Only 15 s of total silence is a timeout. A loaded server can take well over 15 s to get
+- **The per-state 15 s budget is a no-progress timer, not a deadline.** Arm it only in `WAIT_*`
+  states other than `WAIT_GG_AUTH`. Restart it on every successfully parsed frame while in an
+  eligible state, including ignored packets and pings. A loaded server can take well over 15 s to get
   from `EnterWorld` to `UserInfo` while sending traffic the whole time; that is a healthy
-  connection, not a failure.
+  connection, not a failure. Clear this timer on entry to `IN_GAME`; no post-entry frame,
+  including a ping or ignored packet, may rearm it.
 - **The 45 s watchdog bounds entry into the world.** Start it at the beginning of `main()` and
   pass its abort signal to both stages. On expiry, abort the active stage with the named watchdog
   error. When the game stage prints `IN_GAME`, call `onInGame` synchronously so `index.ts` can clear
   the watchdog before keepalive.
-- The 60 s keepalive starts when `IN_GAME` is printed. A disconnect before the window completes
-  is a FAIL, including after the 45 s watchdog has been cleared.
+- For a timed standalone run, the 60 s keepalive window starts at `IN_GAME`; a disconnect before
+  it completes is a FAIL. Benchmark acceptance stops at entry. Persistent `--stay-online` mode
+  has no fixed session deadline after entry.
 - Settle each stage promise exactly once. Reject on abort, timeout, an explicit server failure, or
   `onClose` before the stage succeeds. `Connection` logs socket errors and signals the FSM
   through `onClose`. Mark the stage terminal before closing its socket so the resulting close
