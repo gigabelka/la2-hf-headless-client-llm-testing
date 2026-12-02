@@ -7,8 +7,9 @@ Give the agent this instruction from the repository root.
 > repository `.env` to authenticate to its configured login server and the selected game server.
 
 This benchmark measures whether an LLM can build a minimal Node.js and TypeScript client for
-HighFive protocol `267` that logs in, selects a character, and enters the world. The agent creates the client files, installs dependencies, runs
-the checks, waits for the results, and fixes reproducible defects within the run. Deliver the
+HighFive protocol `267` that logs in, selects a character, enters the world, and remains connected
+for the live entry dwell defined below. The agent creates the client files, installs dependencies,
+runs the checks, waits for the results, and fixes reproducible defects within the run. Deliver the
 client directory and a report with measured results.
 
 `PLANE.md` is the index and the source of precedence. The stage and specification files under
@@ -39,10 +40,10 @@ planRevision + toolPolicy + toolsRevision + cachePolicy
 + Node.js + npm + OS + model + serverSettingsHash
 ```
 
-The current `plan-revision` is `11`. Record it as `plan-revision: 11`. `tools-revision` is the value
+The current `plan-revision` is `12`. Record it as `plan-revision: 12`. `tools-revision` is the value
 of `benchmark-tools/VERSION` copied into the run. The retained specification snapshot under
-`docs/spec/` originates from plan revision 4 (commit `275a53b`) and is not regenerated with every
-plan revision; `PLANE.md` wins on any conflict.
+`docs/spec/` originates from plan revision 4 (commit `275a53b`) and is amended in place for later
+plan revisions; it is not regenerated wholesale. `PLANE.md` wins on any conflict.
 
 Compare total run times only inside a series whose complete key matches. `fixed` and `generated`
 runs are different series even on the same plan revision. `cold-online` and `seeded-offline` are
@@ -70,18 +71,40 @@ or process-tree fixture runs. Compile checks, static import and listing verifica
 socket-free cryptographic known-answer tests remain applicable before networking. Do not treat
 unobserved server branches as verified. If the server does not respond or cannot be reached, stop,
 report an explicit server connection error, and mark the run `FAIL`; do not replace the live check
-with simulation. **For benchmark acceptance only**, stop the client at `IN_GAME` and write the
-report without further checks.
+with simulation. **For benchmark acceptance only**, after the standalone line `IN_GAME`, keep the
+client connected for the [live entry dwell](#live-acceptance-entry-dwell), then stop it or confirm
+its exit and write the report.
 
-A benchmark run records `self-tests: 12/12` before networking. The two runtime assertions
-(`14/14`), ping replies, and the 60-second keepalive are standalone-run observations; when the
-benchmark stops at `IN_GAME`, report them as unverified, not failed.
+A benchmark run records `self-tests: 12/12` before networking. The runtime self-tests (`14/14`),
+the final client report, and its artifact fields are not collected in benchmark acceptance; report
+them as unverified, not failed. Ping replies are exercised during the entry dwell, and a missed
+reply that ends the session fails acceptance.
 
 The fixed launcher runs no synthetic scenario: `launcher.cjs local` performs the checks in
 [Local acceptance](docs/stages/05-local-acceptance.md) and `launcher.cjs selftest` exercises
 in-process functions without starting a client. A fixed tool that still runs a synthetic scenario
 is incompatible with this policy: do not run it, mark the run `BLOCKED`, never edit a copied tool,
 and never pretend that unperformed checks passed.
+
+## Live acceptance entry dwell
+
+This section is the canonical acceptance rule. Other files reference it instead of restating the
+duration.
+
+A benchmark live acceptance run is accepted only when the reviewed `dist/index.js`
+1. prints a complete standalone stdout line `IN_GAME`, and
+2. keeps the game session connected for the entry dwell of 10,000 ms measured from the moment that
+   complete line is observed, answering server pings during the window. A clean client-initiated
+   exit is measured with a 250 ms stdout/clock-skew allowance; a launcher-forced stop happens at
+   10,250 ms.
+
+An exit, disconnect, or termination before the dwell completes is a failed attempt. When the dwell
+completes, the launcher stops or confirms the exit of the client process tree, confirms cleanup,
+and records `PASS`; it collects no further live checks or final report fields. A timed standalone
+smoke check uses the same 10-second keepalive window. A failed attempt that printed `IN_GAME` but
+did not complete the dwell may be retried after diagnosis and a fix, with refreshed local evidence
+and review; an attempt that completed the dwell is accepted and is never retried. `--stay-online`
+is a separate mode with no post-entry deadline.
 
 ## Persistent server session
 
@@ -91,13 +114,13 @@ a timed smoke check. All three use a real server; the difference is when the cli
 
 | Intent | Run mode | When the client exits |
 | --- | --- | --- |
-| Benchmark acceptance | Stage 07, `launcher.cjs live <run> --mode dist` for new clients | Immediately after a complete `IN_GAME` line |
-| Timed smoke check | Standalone, `npm run dev` | After the 60-second keepalive window |
+| Benchmark acceptance | Stage 07, `launcher.cjs live <run> --mode dist` for new clients | After a complete `IN_GAME` line plus the [live entry dwell](#live-acceptance-entry-dwell) |
+| Timed smoke check | Standalone, `npm run dev` | After the 10-second keepalive window |
 | Log in and stay online | Standalone, `npm run dev -- --stay-online` | On explicit stop, server disconnect, or fatal error |
 
 `--stay-online` is a client capability separate from the benchmark. It retains the bounded login
 and 45-second entry watchdog; after `IN_GAME`, it clears the entry watchdog, keeps the game socket
-open, and continues answering pings without a 60-second or external session deadline. Never send
+open, and continues answering pings without a post-entry or external session deadline. Never send
 this option from the benchmark launcher or change the benchmark acceptance criteria. On Ctrl+C or
 an explicit stop, close the socket cleanly. If the server disconnects or a fatal error occurs,
 report it and stop; do not reconnect automatically.
@@ -120,9 +143,9 @@ another mode. Follow the [run workflow](.claude/skills/run/SKILL.md#persistent-s
 | 02 | [Scaffold and the 17 listings](docs/stages/02-scaffold.md) | 17/17 listings, `package-lock.json`, typecheck `0` |
 | 03 | [Crypto gate](docs/stages/03-crypto.md) | `self-tests: 12/12`, typecheck `0`, no sockets |
 | 04 | [Network layer, FSMs, entry point](docs/stages/04-fsm.md) | typecheck `0`, build `0` |
-| 05 | [Local acceptance](docs/stages/05-local-acceptance.md) | `evidence/local.json` is `PASS` |
+| 05 | [Local acceptance](docs/stages/05-local-acceptance.md) | local status `PASS` in `evidence/local.json` |
 | 06 | [One independent pre-network review](docs/stages/06-review.md) | `evidence/review.json` matches the current fingerprint |
-| 07 | [Live acceptance and retries](docs/stages/07-live.md) | the reviewed `dist/index.js` reaches `IN_GAME` on the configured server |
+| 07 | [Live acceptance and retries](docs/stages/07-live.md) | the reviewed `dist/index.js` prints `IN_GAME`, completes the [live entry dwell](#live-acceptance-entry-dwell), and is stopped or confirmed exited with cleanup |
 | 08 | [Report and verdict](docs/stages/08-report.md) | `RUN_REPORT.md` complete; `.env` and Git preserved |
 
 In Lite, do not launch `crypto-porter`, `fsm-builder`, or `run-debugger` as required roles. The
@@ -158,13 +181,20 @@ tool-authoring time runs from the first prompt to the verified tool. Never mix `
 
 ## Verdicts
 
+The verdicts below are final run verdicts. A local `evidence/local.json` status of `PASS` is a
+prerequisite and is never itself a final verdict.
+
 - `PASS`: all checks and handoffs required before networking passed, and the launcher ran the fingerprinted
-  `dist/index.js` on the configured server, captured a complete standalone line `IN_GAME`, and
-  confirmed process-tree cleanup. A build or dev launch alone is not full acceptance. Stop at
-  entry, perform no further checks, and write the report. Existing client review follows its
-  recorded live scope and launch command when live checks are in scope. For an offline-only
-  Existing client review, `PASS` requires completion of the review and applicable local checks.
-- `FAIL`: the configured server is unreachable or does not respond, or an in-scope implementation
+  `dist/index.js` on the configured server, captured a complete standalone line `IN_GAME`, observed
+  the session remain connected for the [live entry dwell](#live-acceptance-entry-dwell), stopped or
+  confirmed the exit of the process tree, and confirmed cleanup. A build or dev launch alone is not
+  full acceptance. After the dwell, stop or confirm the exit of the client and write the report;
+  perform no further live checks. Existing client review
+  follows its recorded live scope and launch command when live checks are in scope; when live is in
+  scope, it must also complete the entry dwell. For an offline-only Existing client review, `PASS`
+  requires completion of the review and applicable local checks.
+- `FAIL`: the configured server is unreachable or does not respond, the session ends before the
+  entry dwell completes, process-tree cleanup cannot be confirmed, or an in-scope implementation
   defect or a deviation from the applicable workflow remains after fixes.
 - `BLOCKED`: an external prerequisite prevents completion of a required check or handoff. Examples
   include missing required settings, incompatible fixed tools, or unavailable subagent tooling for the required independent review. Report the stages already verified and name the prerequisite.

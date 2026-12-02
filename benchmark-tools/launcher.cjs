@@ -15,6 +15,9 @@ const { parseEnv } = require('node:util');
 const IS_WINDOWS = process.platform === 'win32';
 const NPM = IS_WINDOWS ? 'npm.cmd' : 'npm';
 const LIVE_TIMEOUT_MS = 120_000;
+const ENTRY_DWELL_MS = 10_000;
+const ENTRY_STOP_GRACE_MS = 250;
+const ENTRY_CLOCK_TOLERANCE_MS = 250;
 const EVIDENCE_SCHEMA = 2;
 
 const ENV_ALLOWLIST = [
@@ -195,11 +198,48 @@ async function killTree(rootPid) {
   return { cleaned: confirmedGone(), pids: knownPids };
 }
 
+function formatMs(value) {
+  return typeof value === 'number' && Number.isFinite(value)
+    ? String(Math.round(value * 10) / 10)
+    : 'unknown';
+}
+
+function dwellSurvived(connectedMs, dwellMs = ENTRY_DWELL_MS) {
+  return typeof connectedMs === 'number' && Number.isFinite(connectedMs)
+    && connectedMs >= dwellMs - ENTRY_CLOCK_TOLERANCE_MS;
+}
+
+function evaluateLiveOutcome({ inGameObserved, timedOut, connectedMs, cleanup, dwellMs = ENTRY_DWELL_MS }) {
+  const problems = [];
+  if (!inGameObserved) {
+    problems.push(timedOut ? 'external timeout before IN_GAME' : 'IN_GAME was not observed');
+  } else if (!dwellSurvived(connectedMs, dwellMs)) {
+    problems.push(timedOut
+      ? `external timeout during the ${dwellMs} ms entry dwell (connected ${formatMs(connectedMs)} ms)`
+      : `session ended before the ${dwellMs} ms entry dwell (connected ${formatMs(connectedMs)} ms)`);
+  } else if (timedOut) {
+    problems.push('external timeout');
+  }
+  if (!cleanup || cleanup.cleaned !== true) {
+    problems.push('process tree cleanup was not confirmed');
+  }
+  return { problems, status: problems.length === 0 ? 'PASS' : 'FAIL' };
+}
+
+function confirmNaturalExit(pid) {
+  const knownPids = Number.isInteger(pid) && pid > 0 ? listProcessTree(pid) : [];
+  if (knownPids && knownPids.some(processAlive)) {
+    return { cleaned: false, pids: knownPids };
+  }
+  return { cleaned: true, pids: knownPids || (Number.isInteger(pid) && pid > 0 ? [pid] : []) };
+}
+
 function runProcess(command, args, options = {}) {
   const {
     cwd = process.cwd(),
     env = process.env,
     timeoutMs = 0,
+    dwellMs = 0,
     onStdout = null,
     onStderr = null,
     terminateTree = killTree,
@@ -224,15 +264,37 @@ function runProcess(command, args, options = {}) {
     let cleanup = { cleaned: true, pids: [] };
     let cleanupPromise = null;
     let timer = null;
-    let stoppedOnOutput = false;
+    let dwellTimer = null;
+    let entryAt = null;
+    let dwellOutcome = null;
+    let connectedMs = null;
+    let stoppedAfterDwell = false;
+    let stopRequested = false;
+    let settled = false;
     let closeCode = null;
+    const elapsedSince = (startNs) => Number(process.hrtime.bigint() - startNs) / 1e6;
     const finish = (code) => {
+      if (settled) return;
+      settled = true;
       if (timer) clearTimeout(timer);
-      resolve({ code, stdout, stderr, elapsedMs: Date.now() - started, timedOut, stoppedOnOutput, cleanup });
+      if (dwellTimer) clearTimeout(dwellTimer);
+      resolve({
+        code, stdout, stderr, elapsedMs: Date.now() - started, timedOut,
+        connectedMs, stayedConnected: dwellOutcome === 'survived', stoppedAfterDwell, cleanup,
+      });
     };
     const stopTree = () => {
       if (cleanupPromise) return;
       if (timer) clearTimeout(timer);
+      if (dwellTimer) {
+        clearTimeout(dwellTimer);
+        dwellTimer = null;
+      }
+      if (closeCode !== null || !Number.isInteger(child.pid) || !processAlive(child.pid)) {
+        cleanup = confirmNaturalExit(child.pid);
+        finish(closeCode);
+        return;
+      }
       cleanup = { cleaned: false, pids: [] };
       cleanupPromise = terminateTree(child.pid).catch(() => ({ cleaned: false, pids: [] }));
       void cleanupPromise.then((result) => {
@@ -248,9 +310,21 @@ function runProcess(command, args, options = {}) {
     child.stdout.on('data', (chunk) => {
       const text = chunk.toString();
       stdout += text;
-      if (onStdout && onStdout(text) === true && !timedOut && !stoppedOnOutput) {
-        stoppedOnOutput = true;
-        stopTree();
+      if (onStdout && onStdout(text) === true && !timedOut && !stopRequested) {
+        stopRequested = true;
+        entryAt = process.hrtime.bigint();
+        if (dwellMs > 0) {
+          dwellTimer = setTimeout(() => {
+            dwellTimer = null;
+            if (settled || dwellOutcome !== null) return;
+            connectedMs = elapsedSince(entryAt);
+            dwellOutcome = 'survived';
+            stoppedAfterDwell = true;
+            stopTree();
+          }, dwellMs + ENTRY_STOP_GRACE_MS);
+        } else {
+          stopTree();
+        }
       }
     });
     child.stderr.on('data', (chunk) => {
@@ -262,18 +336,36 @@ function runProcess(command, args, options = {}) {
     if (timeoutMs > 0) {
       timer = setTimeout(() => {
         timedOut = true;
+        if (entryAt !== null && dwellOutcome === null) {
+          connectedMs = elapsedSince(entryAt);
+          dwellOutcome = 'timeout';
+        }
         stopTree();
       }, timeoutMs);
     }
 
     child.on('error', (error) => {
       stderr += String(error);
+      if (entryAt !== null && dwellOutcome === null) {
+        connectedMs = elapsedSince(entryAt);
+        dwellOutcome = dwellSurvived(connectedMs) ? 'survived' : 'dropped';
+        stoppedAfterDwell = dwellOutcome === 'survived';
+      }
+      cleanup = confirmNaturalExit(child.pid);
       if (!cleanupPromise) finish(null);
     });
     child.on('exit', (code) => { closeCode = code; });
     child.on('close', (code) => {
       closeCode = code;
-      if (!cleanupPromise) finish(code);
+      if (!cleanupPromise) {
+        if (entryAt !== null && dwellOutcome === null) {
+          connectedMs = elapsedSince(entryAt);
+          dwellOutcome = dwellSurvived(connectedMs) ? 'survived' : 'dropped';
+          stoppedAfterDwell = dwellOutcome === 'survived';
+        }
+        cleanup = confirmNaturalExit(child.pid);
+        finish(code);
+      }
     });
   });
 }
@@ -695,6 +787,7 @@ async function runUntilInGame(command, args, options = {}) {
   const started = process.hrtime.bigint();
   const result = await runProcess(command, args, {
     ...options,
+    dwellMs: ENTRY_DWELL_MS,
     onStdout: lineSplitter((line) => {
       if (line === 'IN_GAME' && inGameAt === null) {
         inGameAt = process.hrtime.bigint();
@@ -703,12 +796,18 @@ async function runUntilInGame(command, args, options = {}) {
       return false;
     }),
   });
-  return { result, inGameObserved: inGameAt !== null,
+  return {
+    result,
+    inGameObserved: inGameAt !== null,
     entryElapsedMs: inGameAt === null ? null : Number(inGameAt - started) / 1e6,
-    elapsedMs: Number(process.hrtime.bigint() - started) / 1e6 };
+    elapsedMs: Number(process.hrtime.bigint() - started) / 1e6,
+    connectedMs: result.connectedMs,
+    stayedConnected: result.stayedConnected,
+    stoppedAfterDwell: result.stoppedAfterDwell,
+  };
 }
 
-// Complete stdout lines only, LF or CRLF terminated. Returns true once a line asks to stop.
+// Complete stdout lines only, LF or CRLF terminated. Returns true at the first entry line.
 function lineSplitter(onLine) {
   let buffer = '';
   return (text) => {
@@ -725,12 +824,15 @@ function lineSplitter(onLine) {
 
 function liveHistory(previous, settingsHash, target) {
   if (!previous) return [];
-  if (previous.status === 'PASS') throw new Error('live: this run already reached IN_GAME');
+  if (previous.status === 'PASS') throw new Error('live: this run already completed the entry dwell');
   if (previous.schema !== EVIDENCE_SCHEMA || !Array.isArray(previous.runs) || previous.runs.length === 0) {
     throw new Error('live: prior evidence is incompatible; use a new run directory');
   }
-  if (previous.runs.some((entry) => entry.inGameObserved || !entry.cleanup?.cleaned)) {
-    throw new Error('live: prior entry observed or cleanup unconfirmed; do not retry');
+  if (previous.runs.some((entry) => entry.cleanup?.cleaned !== true)) {
+    throw new Error('live: prior process-tree cleanup unconfirmed; do not retry');
+  }
+  if (previous.runs.some((entry) => entry.inGameObserved && entry.stayedConnected !== false)) {
+    throw new Error('live: prior attempt completed the entry dwell or has no dwell outcome; do not retry');
   }
   if (previous.serverSettingsHash !== settingsHash) {
     throw new Error('live: settings differ from the prior live attempt; use a new run directory');
@@ -757,11 +859,10 @@ async function live(run, options) {
   const outcome = await runUntilInGame(target.executable, target.args, {
     cwd: runRoot, env: childEnv(settings), timeoutMs: LIVE_TIMEOUT_MS,
   });
-  const { result, inGameObserved } = outcome;
-  const problems = [];
-  if (!inGameObserved) problems.push(result.timedOut ? 'external timeout before IN_GAME' : 'IN_GAME was not observed');
-  if (result.timedOut) problems.push('external timeout');
-  if (!result.cleanup.cleaned) problems.push('process tree cleanup was not confirmed');
+  const { result, inGameObserved, connectedMs, stayedConnected, stoppedAfterDwell } = outcome;
+  const { problems, status } = evaluateLiveOutcome({
+    inGameObserved, timedOut: result.timedOut, connectedMs, cleanup: result.cleanup,
+  });
   const report = parseReport(result.stdout + result.stderr);
   const statePath = [...result.stdout.matchAll(/^\[STATE\] ([A-Z_]+) -> ([A-Z_]+)\r?$/gm)]
     .map((match) => `${match[1]} -> ${match[2]}`);
@@ -771,19 +872,19 @@ async function live(run, options) {
     command: target.name, invocation: { executable: target.executable, args: target.args },
     exitCode: result.code, elapsedMs: outcome.elapsedMs,
     entryElapsedMs: outcome.entryElapsedMs, timedOut: result.timedOut,
-    cleanup: result.cleanup, inGameObserved, stoppedOnEntry: result.stoppedOnOutput,
+    cleanup: result.cleanup, inGameObserved,
+    dwellMs: ENTRY_DWELL_MS, connectedMs, stayedConnected, stoppedAfterDwell,
     captureMethod: 'complete standalone stdout line', stateTransitions: statePath,
     notes: redactText(report.fields.notes || '', settings), problems,
-    result: problems.length === 0 ? 'ok' : 'fail',
+    result: status === 'PASS' ? 'ok' : 'fail',
   };
-  const status = entry.result === 'ok' ? 'PASS' : 'FAIL';
   writeJson(path.join(evidence, `live-${target.name}-${entry.attempt}.json`), entry);
   writeJson(livePath, {
     schema: EVIDENCE_SCHEMA, status, commands: [target.name], fingerprint: accepted.fingerprint,
     toolsRevision: accepted.toolsRevision, toolsHash: accepted.toolsHash,
     serverSettingsHash: settingsHash, runs: [...history, entry],
   });
-  console.log(`live: ${status} (IN_GAME: ${inGameObserved}, entry ${outcome.entryElapsedMs} ms)`);
+  console.log(`live: ${status} (IN_GAME: ${inGameObserved}, dwell: ${stayedConnected}, connected ${connectedMs === null ? 'n/a' : Math.round(connectedMs)} ms, entry ${outcome.entryElapsedMs} ms)`);
   if (status !== 'PASS') process.exitCode = 1;
   return { status, results: [entry] };
 }
@@ -855,7 +956,26 @@ async function selftest() {
   const incomplete = collector();
   expect(incomplete.feed('IN_GAME') === false && incomplete.seen.length === 0, 'incomplete IN_GAME line is rejected');
   const afterEntry = collector();
-  expect(afterEntry.feed('IN_GAME\nIN_GAME\n') === true && afterEntry.seen.length === 1, 'detection stops at the first entry line');
+  expect(afterEntry.feed('IN_GAME\nIN_GAME\n') === true && afterEntry.seen.length === 1, 'entry detection stops scanning at the first entry line');
+
+  expect(ENTRY_DWELL_MS === 10_000, 'entry dwell is 10 s');
+  expect(ENTRY_CLOCK_TOLERANCE_MS === 250, 'entry dwell clock tolerance is 250 ms');
+  expect(dwellSurvived(10_000), 'exact 10 s survives');
+  expect(dwellSurvived(10_250), 'forced stop after the dwell survives');
+  expect(dwellSurvived(9_750), 'dwell tolerance still survives');
+  expect(!dwellSurvived(9_749), 'sub-dwell close fails');
+  expect(!dwellSurvived(null), 'missing dwell duration fails');
+
+  const passedDwell = evaluateLiveOutcome({ inGameObserved: true, timedOut: false, connectedMs: 10_050, cleanup: { cleaned: true } });
+  expect(passedDwell.status === 'PASS' && passedDwell.problems.length === 0, 'completed dwell passes');
+  const earlyClose = evaluateLiveOutcome({ inGameObserved: true, timedOut: false, connectedMs: 9_700, cleanup: { cleaned: true } });
+  expect(earlyClose.status === 'FAIL' && earlyClose.problems[0].includes('before the 10000 ms entry dwell'), 'sub-dwell drop fails');
+  const missingEntry = evaluateLiveOutcome({ inGameObserved: false, timedOut: false, connectedMs: null, cleanup: { cleaned: true } });
+  expect(missingEntry.status === 'FAIL', 'missing IN_GAME fails');
+  const uncleanDwell = evaluateLiveOutcome({ inGameObserved: true, timedOut: false, connectedMs: 10_000, cleanup: { cleaned: false } });
+  expect(uncleanDwell.status === 'FAIL' && uncleanDwell.problems.includes('process tree cleanup was not confirmed'), 'cleanup is mandatory');
+  const timeoutDwell = evaluateLiveOutcome({ inGameObserved: true, timedOut: true, connectedMs: 5_000, cleanup: { cleaned: true } });
+  expect(timeoutDwell.status === 'FAIL', 'timeout during dwell fails');
 
   const secrets = parseEnv(["L2_USERNAME=secret-user", "L2_PASSWORD=secret-pass"].join(String.fromCharCode(10)));
   expect(redactText('secret-user / secret-pass', secrets) === '*** / ***', 'redact credentials');
@@ -892,13 +1012,19 @@ async function selftest() {
     commands: ['dist'], runs: [{ command: 'dist', inGameObserved: false, cleanup: { cleaned: true } }] };
   expect(liveHistory(null, settingsHash, 'dist').length === 0, 'first attempt starts with no history');
   expect(liveHistory(previous, settingsHash, 'dist') === previous.runs, 'same series retains prior evidence');
+  const subDwellRuns = [{ command: 'dist', inGameObserved: true, stayedConnected: false, cleanup: { cleaned: true } }];
+  expect(liveHistory({ ...previous, runs: subDwellRuns }, settingsHash, 'dist') === subDwellRuns,
+    'sub-dwell drop may be retried');
   for (const [prior, hash, message] of [
     [previous, 'changed', 'settings differ'],
     [{ ...previous, commands: ['dev'], runs: [{ ...previous.runs[0], command: 'dev' }] },
       settingsHash, 'launch target differs'],
-    [{ ...previous, status: 'PASS' }, settingsHash, 'already reached'],
-    [{ ...previous, runs: [{ cleanup: { cleaned: false } }] }, settingsHash, 'cleanup unconfirmed'],
-    [{ ...previous, runs: [{ inGameObserved: true, cleanup: { cleaned: true } }] }, settingsHash, 'prior entry observed'],
+    [{ ...previous, status: 'PASS' }, settingsHash, 'already completed'],
+    [{ ...previous, runs: [{ inGameObserved: false, cleanup: { cleaned: false } }] }, settingsHash, 'cleanup unconfirmed'],
+    [{ ...previous, runs: [{ inGameObserved: true, stayedConnected: true, cleanup: { cleaned: true } }] },
+      settingsHash, 'completed the entry dwell'],
+    [{ ...previous, runs: [{ inGameObserved: true, cleanup: { cleaned: true } }] },
+      settingsHash, 'no dwell outcome'],
   ]) {
     let blocked = false;
     try { liveHistory(prior, hash, 'dist'); } catch (error) { blocked = error.message.includes(message); }

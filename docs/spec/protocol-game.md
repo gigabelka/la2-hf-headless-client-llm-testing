@@ -1,4 +1,4 @@
-<!-- Retained specification snapshot (plan revision 4, commit 275a53b). PLANE.md is authoritative on conflicts. -->
+<!-- Retained specification snapshot derived from plan revision 4 (commit 275a53b); amended in plan revision 12. PLANE.md is authoritative on conflicts. -->
 
 ### PART B — GAME SERVER (flag-driven 16-byte shifting XOR)
 
@@ -98,7 +98,7 @@ per reply. The NetPing body is
 `C 0xA8` + `D pingId` + `D 0x00000000` + `D 0x00080000` — a **13-byte body, 15 bytes on the wire**
 once `send()` has prepended the length. Complete frame for `pingId = 1` with encryption flag `0`:
 `0f00 a8 01000000 00000000 00000800` (the trailing field is the `int32LE` value `0x00080000`, i.e.
-the byte sequence `00 00 08 00`). Keep the process alive for the 60 s of
+the byte sequence `00 00 08 00`). Keep the process alive for the 10 s of
 `## TIMEOUTS & LIVENESS`, then close and exit 0.
 
 ---

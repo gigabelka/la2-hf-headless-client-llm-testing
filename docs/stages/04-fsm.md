@@ -42,6 +42,10 @@ Only four files are authored in this stage:
   extensions on relative source imports.
 - Print `IN_GAME` exactly once, from the game stage, and clear the 45 s watchdog synchronously.
 - Clear per-state timers, the watchdog, and keepalive timers before resolving.
+- After `IN_GAME`, keep the timed keepalive armed for the
+  [entry dwell](../../PLANE.md#live-acceptance-entry-dwell) and keep answering pings;
+  `--stay-online` replaces the deadline with no post-entry timer. Clear stage timers only on final
+  exit.
 - Guard each state transition with `assertState`. Catch exceptions at the outer boundary of
   packet dispatch and every FSM timer callback, even when expected parse or decrypt failures
   already call the failure handler. Route caught exceptions through the same single-settlement

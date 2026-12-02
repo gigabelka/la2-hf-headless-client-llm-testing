@@ -24,18 +24,23 @@ uses that snapshot for the child environment, and records its separate `serverSe
 evidence. A retry in the same directory must match the prior live settings hash. The launcher
 retains the attempted runs in `evidence/live.json` and writes each
 `evidence/live-dist-<attempt>.json` separately for compiled launches (`live-dev-<attempt>.json`
-for explicit dev launches). A run directory cannot mix targets across attempts. It refuses to retry once entry was observed or
-process-tree cleanup was not confirmed.
+for explicit dev launches). A run directory cannot mix targets across attempts. The launcher refuses
+to retry after an attempt that completed the [entry dwell](../../PLANE.md#live-acceptance-entry-dwell),
+or when process-tree cleanup was not confirmed. It allows a retry when a prior attempt ended before
+the dwell — including one that printed `IN_GAME` but did not complete the dwell — provided cleanup
+was confirmed, the settings hash and launch target match, and the current client evidence passes the
+gate again.
 
 ## Launcher verification
 
 `launcher.cjs selftest` exercises in-process functions only: report parsing, standalone entry-line
-detection, redaction, live mode selection, the settings-hash composition, and the gate's
-fingerprint and tools-revision refusal. It also checks in-process that the offline evidence paths
-do not access `.env`. It starts no child process. Process-tree cleanup is
-confirmed by the real live run before its entry evidence is accepted, and active-client refusal is
-covered by `gate`. The benchmark runs no synthetic process tree and no synthetic dispatch; record
-anything not observed as unverified.
+detection, entry-dwell scoring (survived, sub-dwell close, timeout during the dwell), retry-history
+rules, redaction, live mode selection, the settings-hash composition, and the gate's fingerprint
+and tools-revision refusal. It also checks in-process that the offline evidence paths do not access
+`.env`. It starts no child process. Process-tree cleanup is confirmed by the real live run before
+its entry and dwell evidence is accepted, and active-client refusal is covered by `gate`. The
+benchmark runs no synthetic process tree and no synthetic dispatch; record anything not observed as
+unverified.
 
 ## Authorization and platform restrictions
 
@@ -59,34 +64,41 @@ approval does not authorize `live`; request any required live approval only afte
 ## Live acceptance
 
 After the gate, start one live client with settings from the source `.env` and capture stdout by
-complete lines. A complete standalone stdout line `IN_GAME` confirms entry. Immediately stop the client and its
-process tree, preserve the entry evidence and existing local/review evidence, and write the report.
-The launcher must confirm cleanup before accepting the entry evidence. A final client report or
-a zero child exit code is not required after an intentional stop on entry. Do not start a
-second live run, wait for a keepalive interval or ping, or run further checks after entry. Record
-anything not observed as unverified, not failed. The 45-second entry watchdog remains in force.
+complete lines. A complete standalone stdout line `IN_GAME` confirms entry and starts the
+[entry dwell](../../PLANE.md#live-acceptance-entry-dwell). Keep the client running and answering
+pings for the whole dwell. If the process exits, disconnects, or is otherwise terminated before the
+dwell completes, record the attempt as `FAIL`; do not accept entry evidence. If the dwell
+completes, stop the client and its process tree or confirm its exit, confirm cleanup, preserve the
+entry and dwell evidence with the matching fingerprint, and write the report. A final client report
+or a zero child exit code is not required after the intentional stop. Do not start a second live
+run after an accepted dwell, and do not extend the run to collect final report fields. Record
+anything not observed as unverified, not failed. The 45-second entry watchdog remains in force. The
+launcher measures the dwell on a monotonic clock from the observed line and allows 250 ms of
+stdout/clock skew when the client exits cleanly on its own; a forced stop happens at 10,250 ms.
 
-The fixed launcher captures the entry line, stops the client process tree, and records the matching
-fingerprint and entry evidence. The client specification's keepalive behavior remains implemented,
-but it is not checked after entry in this benchmark. The entry marker does not verify final
-report fields (`gameHost`, `gamePort`, `serverId`, `charCount`, `ggSkipped`, `encryptionFlag`,
-`pingsAnswered`). Mark each field without separately captured evidence as `unverified`; a
-configured value is not proof of the negotiated result. Do not extend the run to collect them.
+The fixed launcher captures the entry line and dwell outcome, stops the client process tree, and
+records the matching fingerprint and evidence. The entry dwell does not verify final report fields
+(`gameHost`, `gamePort`, `serverId`, `charCount`, `ggSkipped`, `encryptionFlag`, `pingsAnswered`).
+Mark each field without separately captured evidence as `unverified`; a configured value is not
+proof of the negotiated result.
 
 ## Server failures
 
-If the configured login or game server is unreachable or does not respond within the applicable
-timeout, stop and report `FAIL` with an explicit server connection error and the last state. Do not
-substitute a simulated server or a synthetic run. Keep credentials and session data out of notes.
+If the configured login or game server is unreachable, does not respond within the applicable
+timeout, or drops the session before the entry dwell completes, stop and report `FAIL` with an
+explicit server connection error and the last state. Do not substitute a simulated server or a
+synthetic run. Keep credentials and session data out of notes.
 
-## Retrying before entry
+## Retrying live acceptance
 
-If a live attempt fails before `IN_GAME`, record the last state and sanitized notes, then diagnose
-with [`debug-l2`](../../.claude/skills/debug-l2/SKILL.md). If a fix changes the client, refresh the
-applicable local evidence and obtain a fresh [review verdict](06-review.md#repeat-review). Under
-`tool-policy: fixed`, budget a full `launcher local` plus that review round. Avoid rerunning the
-same local commands separately unless needed to diagnose a specific failure. The round can use the
-same reviewer; it is not another required Lite role.
+If a live attempt fails before `IN_GAME`, or prints `IN_GAME` but the session ends before the
+[entry dwell](../../PLANE.md#live-acceptance-entry-dwell) completes, record the last state and
+sanitized notes, then diagnose with [`debug-l2`](../../.claude/skills/debug-l2/SKILL.md). If a fix
+changes the client, refresh the applicable local evidence and obtain a fresh
+[review verdict](06-review.md#repeat-review). Under `tool-policy: fixed`, budget a full
+`launcher local` plus that review round. Avoid rerunning the same local commands separately unless
+needed to diagnose a specific failure. The round can use the same reviewer; it is not another
+required Lite role.
 
 Rerun the pre-network gate for the current evidence. `live` computes the settings hash again at
 the authorized launch and compares it with the previous attempt. Preserve the prior live-attempt
@@ -94,5 +106,5 @@ evidence; use a new run directory if the settings hash changes. A matching setti
 not verify account identity.
 
 Do not retry after unconfirmed process cleanup. Stop retrying invalid credentials, an unreachable
-server, or a network restriction unless a change can resolve the blocker. Once `IN_GAME` is
-observed, stop and report immediately; no retry or additional check follows.
+server, or a network restriction unless a change can resolve the blocker. Once an attempt completes
+the entry dwell, it is accepted: no retry or additional live check follows.

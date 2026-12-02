@@ -9,7 +9,7 @@ measurements with a reason rather than estimating them or summing overlapping in
 
 Save `RUN_REPORT.md` in the run directory. Include:
 
-- result path, environment and model versions, plan revision, final status, total run time;
+- result path, environment and model versions, plan revision, final verdict, total run time;
 - `plan-revision`, `tool-policy`, `tools-revision`, `tools-hash`, `cache-policy`;
 - the full series key, including the settings hash from live evidence; if not launched, mark
   the hash unavailable and do not compare with live series;
@@ -18,9 +18,10 @@ Save `RUN_REPORT.md` in the run directory. Include:
 - wall-time breakdown into dependency installation, tool preparation/authoring, local checks,
   review and handoff wait, each live run, and retries; label overlapping timings;
 - for each attempted live run: actual launch command and accepted fingerprint (including `dist`),
-  state path, entry observation and capture method, confirmed cleanup, and any redacted
-  notes available before entry; record `12/12` as local evidence and do not claim `14/14`, ping
-  replies, or keepalive unless a standalone run observed them — label them unverified in a
+  state path, entry observation and capture method, `connectedMs`, `stayedConnected`, the dwell
+  duration from [PLANE.md](../../PLANE.md#live-acceptance-entry-dwell), confirmed cleanup, and any
+  redacted notes available before entry; record `12/12` as local evidence and do not claim `14/14`
+  or final report artifacts unless a standalone run observed them — label them unverified in a
   benchmark run;
 - `tool-preparation-ms` (copy plus permitted verification) and `tool-authoring-ms` (`0` under fixed);
 - the review verdict and its matching fingerprint, the number and duration of review rounds,
@@ -36,17 +37,22 @@ Complete and preserve `evidence/` and `RUN_REPORT.md` before cleanup. State whet
 was removed for clean delivery or retained unchanged for offline inspection, per [stage 01](01-tools.md).
 
 Treat npm notices on stderr as informational unless a check actually failed. An unknown packet
-within the applicable budget is not itself a failure. No final client report is expected after a
-forced stop on entry. If not observed, mark early `UserInfo`, the reason for leaving `WAIT_GG_AUTH`,
-and each missing [final report field](07-live.md#live-acceptance) unverified. Report unavailable measurements as unavailable, not zero.
+within the applicable budget is not itself a failure. No final client report is expected after the
+intentional stop that follows a completed
+[entry dwell](../../PLANE.md#live-acceptance-entry-dwell). If not observed, mark early `UserInfo`,
+the reason for leaving `WAIT_GG_AUTH`, and each missing
+[final report field](07-live.md#live-acceptance) unverified. Report unavailable measurements as
+unavailable, not zero.
 
 ## Verdict
 
-- `PASS`: the required pre-network checks and review passed, and the reviewed `dist/index.js`
-  reached `IN_GAME` with confirmed cleanup for a new client.
-  For existing clients with live checks, apply the recorded review scope and launch target.
-  Stop the client and write the report without further checks. For an offline-only Existing client
-  review, `PASS` requires completion of the review and all applicable local checks.
+- `PASS` (final verdict): the required pre-network checks and review passed, and the reviewed
+  `dist/index.js` printed `IN_GAME`, completed the
+  [entry dwell](../../PLANE.md#live-acceptance-entry-dwell), and was stopped or confirmed exited
+  with cleanup for a new client. For existing clients with live checks, apply the recorded review
+  scope and launch target; a live scope includes the entry dwell. After the dwell, stop or confirm
+  the exit of the client and write the report without further live checks. For an offline-only
+  Existing client review, `PASS` requires completion of the review and all applicable local checks.
 - `FAIL`: the configured server is unreachable or does not respond, or an in-scope implementation
   defect or a deviation from the applicable workflow remains after fixes.
 - `BLOCKED`: an external prerequisite prevents completion of a required check or handoff, such as

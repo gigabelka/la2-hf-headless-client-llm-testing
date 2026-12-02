@@ -13,8 +13,10 @@ handoff and policy-specific evidence, follow [Stage 06](../../../docs/stages/06-
 - Apply the listing requirements for the selected workflow; normalize only line endings for
   exact matches. For fixed benchmark review, use the saved listing comparison and successful
   `12/12` result (including KATs). Otherwise, verify the [known-answer vectors](../../../docs/spec/listings.md)
-  and applicable standalone crypto evidence. Code-inspect both runtime assertions; `14/14`, ping
-  replies, and keepalive remain unverified in a benchmark run.
+  and applicable standalone crypto evidence. Code-inspect both runtime assertions; the pre-network
+  reviewer cannot observe runtime behavior. Benchmark acceptance requires the
+  [live entry dwell](../../../PLANE.md#live-acceptance-entry-dwell), and `14/14` plus post-entry
+  report fields remain unverified by inspection.
 - [Framing and pipeline](../../../docs/spec/pipeline.md) apply one length prefix and decrypt each
   encrypted body once before opcode dispatch, including packets later ignored. Process
   pre-initialization game traffic as plaintext. Check [opcodes](../../../docs/spec/opcodes.md)
@@ -29,8 +31,9 @@ handoff and policy-specific evidence, follow [Stage 06](../../../docs/stages/06-
   packet budgets and their exemptions.
 - [Keepalive](../../../docs/spec/protocol-game.md) uses one reply handler for both ping formats in
   every game state. [Timeouts and liveness](../../../docs/spec/timeouts.md) cover early close,
-  watchdog, and cleanup. Arm the 15 s timer only in eligible `WAIT_*` states; clear it at entry and
-  never rearm it in `IN_GAME`, even on a ping or ignored frame. Each stage settles once.
+  watchdog, cleanup, and the [live entry dwell](../../../PLANE.md#live-acceptance-entry-dwell).
+  Arm the 15 s timer only in eligible `WAIT_*` states; clear it at entry and never rearm it in
+  `IN_GAME`, even on a ping or ignored frame. Each stage settles once.
 - For changes to ping or GameGuard dispatch, inspect the code against the specification and report
   branches the live server did not exercise as unverified. Do not run socket-free dispatch or
   synthetic Init fixtures.
@@ -43,4 +46,4 @@ handoff and policy-specific evidence, follow [Stage 06](../../../docs/stages/06-
   [acceptance criteria](../../../docs/stages/05-local-acceptance.md).
 - When reviewing a benchmark launcher, check its
   [verification evidence](../../../docs/stages/07-live.md#launcher-verification) for report
-  parsing, process detection, and timeout cleanup.
+  parsing, entry-line detection, dwell scoring, retry rules, process detection, and timeout cleanup.

@@ -50,8 +50,9 @@ checks for expected errors alone do not satisfy this requirement.
 For `fixed`, inspect the startup path to confirm missing settings are rejected before socket
 creation; label the runtime case unverified. For `generated`, check the non-networked
 missing-setting execution evidence where required by the tool contract. Benchmark acceptance
-requires `12/12`, not `14/14`; unobserved runtime branches, ping replies, and keepalive are not
-proven by inspection. Do not request synthetic dispatch checks.
+requires `12/12` and the [entry dwell](../../PLANE.md#live-acceptance-entry-dwell), not `14/14`;
+`14/14` and post-entry report fields are not proven by inspection. Ping handling is exercised live
+during the dwell. Do not request synthetic dispatch checks.
 
 ## Verdict
 

@@ -1,4 +1,4 @@
-<!-- Retained specification snapshot (plan revision 4, commit 275a53b). PLANE.md is authoritative on conflicts. -->
+<!-- Retained specification snapshot derived from plan revision 4 (commit 275a53b); amended in plan revision 12. PLANE.md is authoritative on conflicts. -->
 
 ## REUSABLE CODE — COPY VERBATIM
 
@@ -787,7 +787,7 @@ export const DebugTools = { check, selfTestCounts, logState, assertState, report
 ```
 
 > **`notes` is the failure channel, not a log line.** `report()` prints `status: PASS` only when
-> `failed === 0` **and** `notes` is empty — passing an informational string ("kept alive 60s")
+> `failed === 0` **and** `notes` is empty — passing an informational string ("kept alive 10s")
 > silently turns a successful run into `FAIL`. On success call `report(statePath, artifacts)` with
 > no third argument; put only the first failing assertion or error message in `notes`.
 

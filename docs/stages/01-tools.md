@@ -36,7 +36,7 @@ The fixed tools are:
 | File | Contract |
 | --- | --- |
 | `listings.cjs` | `verify`, `extract`, `compare`, `list`, `manifest`, `selftest`. Reads the 17 listings from `docs/spec/setup.md`, `docs/spec/opcodes.md`, and `docs/spec/listings.md`. Fails on duplicate or missing headings, path escapes, symlinks, and overwrites. Normalizes only CRLF to LF. |
-| `launcher.cjs` | `selftest`, `prepare`, `local`, `gate`, `live`, `fingerprint`. `selftest` runs in-process checks only; `local` runs `npm ci → typecheck → selftest → build → import-check → listing comparison` without starting a client. Direct `dist/index.js` launch for new-client live acceptance; monotonic live timing; 120 s deadline; report parser; process detection and tree kill; allowlisted env injection; redacted evidence. |
+| `launcher.cjs` | `selftest`, `prepare`, `local`, `gate`, `live`, `fingerprint`. `selftest` runs in-process checks only; `local` runs `npm ci → typecheck → selftest → build → import-check → listing comparison` without starting a client. Direct `dist/index.js` launch for new-client live acceptance; monotonic live timing; entry-dwell scoring; retry-history rules; 120 s deadline; report parser; process detection and tree kill; allowlisted env injection; redacted evidence. |
 | `import-check.mjs` | Parses `dist/**/*.js` with the TypeScript compiler API and verifies every relative module specifier resolves to an existing file. |
 | `seed-cache.cjs` | Optional. Populates `<repo>/.benchmark-cache/npm`. |
 
@@ -50,8 +50,9 @@ Evidence schema (schema 2 for local, review, and live): `evidence/local.json` co
 `dist` only), `checks[]` (`name`, `command`, `exitCode`, `elapsedMs`, `result`, `stdout`, `stderr`), and `status`.
 `evidence/review.json` contains the reviewer, the matching fingerprint, `toolsRevision`,
 `toolsHash`, the verdict, and findings. `evidence/live.json` carries the accepted client and
-tools identity plus a separate `serverSettingsHash` computed only at launch. Evidence does
-not include raw settings; the launcher redacts secrets from notes. `prepare.json` is unchanged.
+tools identity plus a separate `serverSettingsHash` computed only at launch; each live run records
+`dwellMs`, `connectedMs`, `stayedConnected`, and `stoppedAfterDwell`. Evidence does not include raw
+settings; the launcher redacts secrets from notes. `prepare.json` is unchanged.
 
 ## Generated tools (control)
 
@@ -78,6 +79,7 @@ Use this section only under `tool-policy: generated`. Under `fixed`, use the sup
 > for live acceptance and retries. Do not fall back to source or rebuild after review. Record the
 > actual invocation and accepted fingerprint in evidence. Follow
 > [Acceptance checks](05-local-acceptance.md) and [Launcher verification](07-live.md#launcher-verification).
+> Require `IN_GAME` plus the entry dwell before stopping the process tree.
 > For the missing-setting test, clear inherited client settings, prevent local env-file loading,
 > and confirm the client exits non-zero with a sanitized `notes` value naming the missing setting
 > before any connection is opened; support the ordering by static inspection. Do not add a

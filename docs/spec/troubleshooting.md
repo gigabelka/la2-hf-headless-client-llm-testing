@@ -1,4 +1,4 @@
-<!-- Retained specification snapshot (plan revision 4, commit 275a53b). PLANE.md is authoritative on conflicts. -->
+<!-- Retained specification snapshot derived from plan revision 4 (commit 275a53b); amended in plan revision 12. PLANE.md is authoritative on conflicts. -->
 
 ## TROUBLESHOOTING (common failure modes)
 
@@ -37,7 +37,7 @@
   `decrypt(encrypt(x)).equals(x)`. Static key tail: `c8 27 93 01 a1 6c 31 97`. See HARD CONSTRAINTS
   #7 for flag behavior.
 - **Connection closes near the end of keepalive.** Measure from `IN_GAME` and check the final report.
-  After 60 s of successful keepalive, the client closes the socket and reports `PASS`. If the server
+  After 10 s of successful keepalive, the client closes the socket and reports `PASS`. If the server
   closes it before the deadline, check whether each received `0xD3` or `0xFE 0x00D3` got the expected
   `0xA8` pong (13-byte body, 15-byte frame).
 - **`send()` writes garbage / server rejects frames.** `Connection.send(body)` expects the body

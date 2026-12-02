@@ -9,8 +9,10 @@ Run the assigned checks and report the observed outcome in Russian.
 ## First
 
 For the [full role sequence](../../docs/stages/full-roles.md) live acceptance handoff, verify that
-the local evidence and independent review match the final client, then run both live checks through
-the assigned launcher. Check the
+the local evidence and independent review match the final client, then run the single live
+acceptance check through the assigned launcher: capture `IN_GAME`, require the
+[entry dwell](../../PLANE.md#live-acceptance-entry-dwell), stop the process tree, and confirm
+cleanup. Check the
 [launcher verification](../../docs/stages/07-live.md#launcher-verification) evidence and send stale
 or incomplete evidence back to the orchestrator. Record review, permission decisions, and each live
 run separately with elapsed time.
@@ -18,7 +20,7 @@ run separately with elapsed time.
 For an assigned failure, including in Lite, use [debug-l2](../skills/debug-l2/SKILL.md) and hand off
 the diagnosis, any fix, and its verification evidence. For a benchmark retry, run the checks
 assigned by the orchestrator under
-[Retrying before entry](../../docs/stages/07-live.md#retrying-before-entry). Use the
+[Retrying live acceptance](../../docs/stages/07-live.md#retrying-live-acceptance). Use the
 [standalone procedure](../skills/run/SKILL.md#standalone-run) for a standalone reproduction and
 follow the active platform's tool and network permissions.
 
@@ -38,8 +40,8 @@ IDs, and crypto keys from notes and logs before sharing results.
 
 ## Return to the orchestrator
 
-Return the observed report, ping/keepalive observations from a standalone run (or `unverified` for
-a benchmark run), and any confirmed blocker or defect.
-Include process-tree cleanup evidence after any timeout and stop live execution if cleanup cannot
-be confirmed. Summarize edits and checks supporting the result. Send escalation requests to the
-orchestrator.
+Return the observed report, the entry dwell outcome (`connectedMs`, `stayedConnected`,
+`stoppedAfterDwell`), and any confirmed blocker or defect. For a benchmark run, mark `14/14` and the
+final report fields unverified. Include process-tree cleanup evidence after every stop and stop live
+execution if cleanup cannot be confirmed. Summarize edits and checks supporting the result. Send
+escalation requests to the orchestrator.

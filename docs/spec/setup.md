@@ -1,4 +1,4 @@
-<!-- Retained specification snapshot (plan revision 4, commit 275a53b). PLANE.md is authoritative on conflicts. -->
+<!-- Retained specification snapshot derived from plan revision 4 (commit 275a53b); amended in plan revision 12. PLANE.md is authoritative on conflicts. -->
 
 # TEST PROMPT — Build a Headless Lineage 2 Auto-Login Client (Node.js 24.15.0 + TypeScript)
 
@@ -44,7 +44,7 @@ The program must, with **no human interaction**:
 4. **Keep the connection alive**: when the server sends a ping, reply with a pong. Stay connected.
 
 **Client smoke check:** running `npm run dev` connects end-to-end against a real server, logs
-`IN_GAME`, keeps answering pings for at least 60 seconds without crashing, and `npm run typecheck`
+`IN_GAME`, keeps answering pings for at least 10 seconds without crashing, and `npm run typecheck`
 reports no type errors.
 
 ### Out of scope (do NOT build these)
@@ -241,12 +241,13 @@ program: running `npm run dev` executes the whole flow in one pass.
    host/port.
 4. Open a fresh game connection with that session data, select the character, and enter the
    world.
-5. Answer server pings for 60 seconds, then close the socket cleanly and exit 0. The `IN_GAME` line
-   is printed by the **game stage**, on `UserInfo` (see `### PART B`) — `index.ts` must not print it
-    a second time. It marks entry into the world. The final report records the outcome of keepalive.
+5. Answer server pings for 10 seconds, then close the socket cleanly and exit 0. (The separate
+   `--stay-online` mode has no post-entry deadline; see `PLANE.md`.) The `IN_GAME` line is printed
+   by the **game stage**, on `UserInfo` (see `### PART B`) — `index.ts` must not print it a second
+   time. It marks entry into the world. The final report records the outcome of keepalive.
 
 `index.ts` owns the shared `statePath`, the single `report(...)` call and the watchdog for reaching
-`IN_GAME`. If any step fails, including a disconnect before the end of keepalive, stop and print the report with `status: FAIL` exactly
+`IN_GAME`. If any step fails, including a disconnect before the end of the 10-second keepalive, stop and print the report with `status: FAIL` exactly
 once, and exit non-zero. On success call `report(statePath, artifacts)` **without** a `notes`
 argument — a non-empty `notes` turns the status into `FAIL`.
 

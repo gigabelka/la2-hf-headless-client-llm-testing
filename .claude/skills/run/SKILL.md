@@ -11,8 +11,11 @@ Follow the [stage order](../../../PLANE.md#stage-order), then the
 [report](../../../docs/stages/08-report.md) stages. For the full role sequence, use
 [full-roles](../../../docs/stages/full-roles.md). For an existing client, use
 [existing-review](../../../docs/stages/existing-review.md). For a new client, the benchmark must launch the reviewed
-`dist/index.js`, not `npm run dev`. PLANE benchmark acceptance stops at
-`IN_GAME`; `14/14`, keepalive, and ping counts are not observed and are recorded unverified.
+`dist/index.js`, not `npm run dev`. PLANE benchmark acceptance requires a complete `IN_GAME`
+line followed by the [entry dwell](../../../PLANE.md#live-acceptance-entry-dwell); after the dwell
+the launcher stops the client and confirms cleanup. `14/14`, the final report, and its
+`pingsAnswered` count are not collected and are recorded unverified; ping replies are exercised
+during the dwell.
 
 ## Persistent server session
 
@@ -28,8 +31,8 @@ character online without asking for a benchmark or timed smoke check. Follow the
    Do not use the fixed benchmark launcher. Bound the wait for entry, not the online session.
 3. Wait for a complete `IN_GAME` line and verify the process is still running at handoff. Report
    that observation and how to stop the session (Ctrl+C in its terminal or stopping its managed
-   task). Do not terminate it after the line or after 60 seconds. If the connection drops, report
-   the failure without restarting on the same account automatically.
+   task). Do not terminate it after the line; `--stay-online` has no post-entry deadline. If the
+   connection drops, report the failure without restarting on the same account automatically.
 
 ## Standalone run
 
@@ -53,6 +56,6 @@ Use the [local build workflow](../build-l2/SKILL.md#local-scaffold-or-build) for
 4. Check the exit code and the single `=== REPORT ===` block against the report format in
    [DebugTools](../../../docs/spec/listings.md). Record the state path, test count, keepalive
    duration, and redacted `notes`. A successful run reaches `IN_GAME`, stays connected for at least
-   60 seconds, reports `PASS` with `14/14` and a `pingsAnswered` count (which can be `0`), and exits
+   10 seconds, reports `PASS` with `14/14` and a `pingsAnswered` count (which can be `0`), and exits
    0. On failure, record the ping count if reported and give `debug-l2` the last state and the
    observed symptom.

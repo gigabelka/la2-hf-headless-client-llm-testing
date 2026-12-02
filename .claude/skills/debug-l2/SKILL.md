@@ -49,7 +49,9 @@ in `src/crypto/selfTests.ts`. Do not build or run a synthetic Init fixture.
 
 Remove temporary instrumentation before verifying the fix. For a benchmark, report the confirmed
 cause, changed files, and verification evidence to the orchestrator for
-[Retrying before entry](../../../docs/stages/07-live.md#retrying-before-entry). For a standalone
+[Retrying live acceptance](../../../docs/stages/07-live.md#retrying-live-acceptance). A retry is
+allowed when the prior attempt ended before `IN_GAME` or before the entry dwell completed; an
+attempt that completed the dwell is accepted. For a standalone
 reproduction, run the applicable KAT/static checks before using the
 [standalone run procedure](../run/SKILL.md#standalone-run) to verify a live fix. Verify protocol
 behavior only on the live server.
