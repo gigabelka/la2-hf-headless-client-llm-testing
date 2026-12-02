@@ -1,0 +1,31 @@
+# Stage 03 — Crypto gate
+
+Parent: [PLANE.md](../../PLANE.md). This file is subordinate to `PLANE.md`.
+
+The six crypto modules, `src/crypto/selfTests.ts`, and `src/selftest.ts` are extracted verbatim by
+the listing tool from [the listings](../spec/listings.md). Do not rewrite, simplify, or retype the
+algorithms. The expected KAT hex and the Init decryption vector are part of the specification.
+
+## Checks
+
+```sh
+npm run selftest
+npm run typecheck
+```
+
+Continue when both exit `0` and the standalone tests report `self-tests: 12/12`. The standalone
+tests open no sockets. The listing comparison also verifies the unchanged KAT vectors as part of
+the source comparison.
+
+The two later runtime checks (`modulus is 128 bytes` and `charCount >= 1`) are added by the FSM
+stage and bring a successful live run to `self-tests: 14/14`. Do not move the crypto checks into
+the socket phase.
+
+## Failure
+
+Do not open sockets over red crypto. If a KAT or round-trip fails, compare the file with the
+listing again, restore the exact text, and rerun. If a fixed tool reports a mismatch, treat it as a
+tool or specification problem: record `FIX_TOOLS.md`, mark the fixed series `BLOCKED`, and fix the
+repository rather than the run copy.
+
+Continue to [FSM](04-fsm.md).

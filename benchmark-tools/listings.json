@@ -1,0 +1,109 @@
+{
+  "schema": 1,
+  "planRevision": "4",
+  "listingCount": 17,
+  "listings": [
+    {
+      "file": "package.json",
+      "group": "scaffold",
+      "source": "docs/spec/setup.md",
+      "sha256": "24f43b0b6aaf035a4a5fd4e10eb7466556e3e89d834f04e3367c8d8596848f21"
+    },
+    {
+      "file": "tsconfig.json",
+      "group": "scaffold",
+      "source": "docs/spec/setup.md",
+      "sha256": "9f7ac0655b8cbbcfbe7b4151a6f9fac1f2df7e891d5622437abea204facffbdf"
+    },
+    {
+      "file": ".env.example",
+      "group": "scaffold",
+      "source": "docs/spec/setup.md",
+      "sha256": "222d82d4a3bea721b69bb8cc99cbb06337bfcead320d333678deba6a6c504f35"
+    },
+    {
+      "file": "src/types.ts",
+      "group": "scaffold",
+      "source": "docs/spec/listings.md",
+      "sha256": "08c6d4b01690223cc5ef00ae85429b003343e146e23406822b6e766209ee5911"
+    },
+    {
+      "file": "src/game/Opcodes.ts",
+      "group": "scaffold",
+      "source": "docs/spec/opcodes.md",
+      "sha256": "e666d8f3f456aa3b253e986849318bf0602381cba629011680f351d34e7c4870"
+    },
+    {
+      "file": "src/net/PacketReader.ts",
+      "group": "scaffold",
+      "source": "docs/spec/listings.md",
+      "sha256": "c54a3e0e63a169016e4835f8a3033020d2b302658e88bb537171e1c6cf5a78cc"
+    },
+    {
+      "file": "src/net/PacketWriter.ts",
+      "group": "scaffold",
+      "source": "docs/spec/listings.md",
+      "sha256": "9e84ef1b1f140134662259323bb5116feb178a73014982e6423cdca5cdd3c233"
+    },
+    {
+      "file": "src/debug/DebugTools.ts",
+      "group": "scaffold",
+      "source": "docs/spec/listings.md",
+      "sha256": "5f61cc928b939844e2aa67bdd76167fb4febf05f0a17aec5becb219a15a5b180"
+    },
+    {
+      "file": "src/crypto/Blowfish.ts",
+      "group": "crypto",
+      "source": "docs/spec/listings.md",
+      "sha256": "4d33be8612e3451c4626d0b94e8796a0b790b1fc968fc050974e4928f20675d6"
+    },
+    {
+      "file": "src/crypto/NewCrypt.ts",
+      "group": "crypto",
+      "source": "docs/spec/listings.md",
+      "sha256": "3e03d85cb7f96d97479cfde3b54901ae06b1eea50fcc6def01695bd5d350e3ce"
+    },
+    {
+      "file": "src/crypto/ScrambledRsaKey.ts",
+      "group": "crypto",
+      "source": "docs/spec/listings.md",
+      "sha256": "90d1cf5b3a630c54fc9b0f9c3f63995fb0b20e51b1af0b830ba29762db5ee039"
+    },
+    {
+      "file": "src/crypto/RsaCrypt.ts",
+      "group": "crypto",
+      "source": "docs/spec/listings.md",
+      "sha256": "86ef73973c7b7128bec37b0ef8e9720f62b291dd116899583c59f831c5d7ad65"
+    },
+    {
+      "file": "src/crypto/LoginCrypt.ts",
+      "group": "crypto",
+      "source": "docs/spec/listings.md",
+      "sha256": "5fdc27d0b0de67a94cae6dd64c8ef5b385f618072a3ecc71d8ecebb4cb327f96"
+    },
+    {
+      "file": "src/crypto/GameCrypt.ts",
+      "group": "crypto",
+      "source": "docs/spec/listings.md",
+      "sha256": "e2b546a012edabf45723c20fd11644618f5ad8ea6a778198f520e2e5e045f100"
+    },
+    {
+      "file": "src/crypto/selfTests.ts",
+      "group": "crypto",
+      "source": "docs/spec/listings.md",
+      "sha256": "a64fa79111b9418077d2e4c4b31ade08c79cb47e852687bb918103e66154da6e"
+    },
+    {
+      "file": "src/selftest.ts",
+      "group": "crypto",
+      "source": "docs/spec/listings.md",
+      "sha256": "08b0792476ad4582ab417903c4171dd6c32156faac1d089f0c94c0ad7a9348a5"
+    },
+    {
+      "file": "src/net/Connection.ts",
+      "group": "network",
+      "source": "docs/spec/listings.md",
+      "sha256": "9930f28717d40ef91fa8764319e39043e17150161840b52f84526e7c93911575"
+    }
+  ]
+}

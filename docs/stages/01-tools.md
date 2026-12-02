@@ -1,0 +1,88 @@
+# Stage 01 — Tools and tool policy
+
+Parent: [PLANE.md](../../PLANE.md). This file is subordinate to `PLANE.md`.
+
+## Tool policy and series key
+
+Lite supports two tool policies:
+
+- `fixed` (default): copy [`benchmark-tools/`](../../benchmark-tools/README.md) verbatim to
+  `<run>/.benchmark-tools/`, record `tools-revision` and `tools-hash`, and run
+  `node .benchmark-tools/launcher.cjs selftest` before any client work. Use the supplied commands.
+  This policy measures implementation, review, and acceptance, not tool authoring.
+- `generated` (control): author and verify temporary tools from the prompts below inside the run.
+  Record `tool-authoring-ms` separately.
+
+A fixed-tools run whose tool selftest fails is `BLOCKED` for this series. Do not edit the copied
+tool. Repair it in the repository, bump `VERSION`, and start a new series.
+
+## Fixed tool gate
+
+```powershell
+Copy-Item -Recurse <repo-root>/benchmark-tools <run>/.benchmark-tools
+node <run>/.benchmark-tools/launcher.cjs selftest
+node <run>/.benchmark-tools/listings.cjs verify <repo-root>
+```
+
+If the run directory is outside the repository, pass `--repo <repo-root>` to `launcher.cjs`.
+Record `tools-revision` from `VERSION` and `tools-hash` from `launcher.cjs fingerprint <run>`.
+The tools are harness code: exclude `.benchmark-tools/` from the client fingerprint and remove it
+before delivery only after `evidence/` and `RUN_REPORT.md` are complete.
+
+The fixed tools are:
+
+| File | Contract |
+| --- | --- |
+| `listings.cjs` | `verify`, `extract`, `compare`, `list`, `manifest`, `selftest`. Reads the 17 listings from `docs/spec/setup.md`, `docs/spec/opcodes.md`, and `docs/spec/listings.md`. Fails on duplicate or missing headings, path escapes, symlinks, and overwrites. Normalizes only CRLF to LF. |
+| `launcher.cjs` | `selftest`, `prepare`, `local`, `gate`, `live`, `fingerprint`. One monotonic clock per stage; 120 s deadline; report parser; process detection and tree kill; allowlisted env injection; redacted evidence. |
+| `import-check.mjs` | Parses `dist/**/*.js` with the TypeScript compiler API and verifies every relative module specifier resolves to an existing file. |
+| `dispatch.mjs` | Runs the compiled client under `net-shim.mjs` with synthetic frames. Covers `GGAuth` response `0`, silence, unexpected-opcode redispatch, early `UserInfo`, both ping formats, pre-initialization plaintext, and the unknown-packet budget. |
+| `net-shim.mjs` | Replaces `node:net` with an in-memory socket and counts real connection attempts. |
+| `no-socket.mjs` | Loader hook for the missing-setting case; any real connect throws and is recorded. |
+| `tree-fixture.cjs` | Spawns a synthetic process tree and proves timeout cleanup. |
+| `seed-cache.cjs` | Optional. Populates `<repo>/.benchmark-cache/npm`. |
+
+Evidence schema (schema 1): `evidence/local.json` contains `toolPolicy`, `toolsHash`,
+`cachePolicy`, `fingerprint` (`sources`, `manifest`, `lockfile`, `dist`, `serverSettings`),
+`checks[]` (`name`, `command`, `exitCode`, `elapsedMs`, `result`), and `status`.
+`evidence/review.json` contains the reviewer, the matching fingerprint, the verdict, and findings.
+Evidence never contains values from `.env`; the launcher replaces secret values with `***`.
+
+## Generated tools (control)
+
+Use this section only under `tool-policy: generated`. Under `fixed`, use the supplied tools above.
+
+### Listing tool prompt
+
+> Build a temporary Node.js 24 tool using built-in modules. Read the listings from this revision of
+> the specification by their exact file headings and fenced code blocks. Use explicit groups for
+> scaffold (`package.json`, `tsconfig.json`, `.env.example`, plus the five listed scaffold modules
+> in the full role table), crypto (six modules, `src/crypto/selfTests.ts`, and `src/selftest.ts`),
+> and network (`src/net/Connection.ts`). Provide extraction and comparison commands for each group
+> and a comparison command for all 17 files. Fail on duplicate or missing listings and print the
+> affected file. Refuse outputs outside the isolated run, including through symlinks. Create absent
+> files exclusively and compare existing files without overwriting them. Compare contents after
+> normalizing line endings only. Dry-run extraction and comparison in an empty disposable
+> directory, then change one extracted file and verify that comparison fails and extraction
+> preserves the changed file.
+
+### Acceptance tool prompt
+
+> Build a temporary Node.js 24 launcher with local, sequential live, and single-command live retry
+> modes. Invoke the selected platform's npm commands from the isolated run. Follow
+> [Acceptance checks](05-local-acceptance.md) and [Launcher verification](07-live.md#launcher-verification).
+> For the missing-setting test, clear inherited client settings, prevent local env-file loading,
+> and detect any attempted client socket connection. Bind successful local results to the checked
+> sources, manifests, configuration, Node version, and emitted JS. Require matching local results
+> and the orchestrator's confirmation of independent review before live execution.
+>
+> Read the source `.env` at each live launch and inject only client settings into the child
+> environment, preserving the absence of optional settings. Capture complete stdout lines and
+> process exit with one monotonic clock. Enforce the external deadline and halt if process-tree
+> termination cannot be confirmed. Emit only allowlisted or redacted evidence required by the plan.
+> Verify the local and live orchestration with synthetic inputs, including a failed local check, a
+> timeout, stale local evidence, and a retry that runs only the requested command. Use actual
+> authorized server runs for live acceptance evidence.
+
+Keep generated tools and fixtures inside the isolated run. Record verification results and remove
+them before delivery.
