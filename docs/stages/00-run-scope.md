@@ -47,9 +47,8 @@ series. Use the current `plan-revision` from [PLANE.md](../../PLANE.md#series-ke
 
 ## Execution environment
 
-On Windows, DSH `workspace-write` can block the launcher's child processes. In the reported
-run, `prepare`, `local` and `gate` hit this restriction; `live` ran with approval on its first
-attempt. Recognize these symptoms:
+On Windows, sandbox restrictions can block the launcher's child processes. Recognize these
+symptoms separately from npm registry or cache errors:
 
 | Stage | Typical symptom | Operation |
 | --- | --- | --- |
@@ -67,10 +66,12 @@ If the runner is already known to require approval for a stage command, request 
 that specific command, after its prerequisites are met. Do not combine approvals across local
 acceptance, independent review, the gate, and live authorization. Otherwise, record the failed
 command and output. If the restriction is confirmed and the process
-state is known, retry the same command once through the platform's explicit, one-shot approval
-flow, with a specific justification. Do not retry around an approval denial, change the copied
-tools, or substitute direct client execution. Apply the separate [live authorization and retry
-rules](07-live.md) to `live`; if the required step cannot proceed, report `BLOCKED`.
+state is known, retry the affected command once through the platform's explicit, one-shot
+approval flow, with a specific justification. For `prepare`, follow the
+[fixed prepare recovery rule](02-scaffold.md#recovering-from-a-failed-fixed-prepare). If process
+state is unknown or approval is denied, stop and report `BLOCKED`; never bypass the denial, change
+copied tools, or substitute direct client execution. Apply the separate
+[live authorization and retry rules](07-live.md) to `live`.
 
 ## Timing
 
@@ -89,8 +90,10 @@ with the reason; do not reconstruct it from mtimes. See [reporting](08-report.md
 
 ## Dependency installation
 
-Use `npm.cmd` in PowerShell if execution of `npm.ps1` is restricted. Keep the writable cache inside
-the run directory and use the manifest's exact pinned versions.
+Before the first install, confirm the isolated run directory is writable and that its
+`.npm-cache` can be created or written. Use that cache on every install, including the first;
+do not fall back to the user cache. Use `npm.cmd` in PowerShell if execution of `npm.ps1` is
+restricted, and use the manifest's exact pinned versions.
 
 - `cache-policy: cold-online` (default for a clean checkout; no seed is shipped):
   `npm install --cache .npm-cache --no-audit --no-fund` to create `package-lock.json`.
@@ -98,9 +101,13 @@ the run directory and use the manifest's exact pinned versions.
   copy `<repo-root>/.benchmark-cache/npm` to `<run>/.npm-cache`, then run
   `npm install --offline --cache .npm-cache --no-audit --no-fund`. If the requested seed is missing or incomplete,
   fall back to `cold-online`, record the fallback, and keep the run in the `cold-online` subseries.
-- On registry failure (`ENOTFOUND`, network `EACCES`), seed the cache from available metadata and
-  tarballs and retry `--offline`. If the cache is still incomplete, use approved registry access
-  with bounded retries or report the blocking dependency.
+- On `EACCES`, distinguish a denied write to the cache/log path from denied registry access;
+  both can occur in one command. For a cache error, restore a writable isolated cache before
+  retrying. For a registry failure (`ENOTFOUND` or network `EACCES`), use an available seed with
+  `--offline` or approved registry access with bounded retries. Do not seek network approval
+  to fix a cache-write error. If the dependency still cannot be installed, report `BLOCKED`.
+  Apply the [fixed prepare recovery rule](02-scaffold.md#recovering-from-a-failed-fixed-prepare)
+  to any new `prepare` invocation after a failed one.
 - Local acceptance reproduces the installation from the lockfile with
   `npm ci --offline --cache .npm-cache --no-audit --no-fund` after the cache is populated.
   Record the cache policy, actual commands, and exit codes.

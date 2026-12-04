@@ -23,7 +23,11 @@ and start a new series.
 ```powershell
 Copy-Item -Recurse <repo-root>/benchmark-tools <run>/.benchmark-tools
 node <run>/.benchmark-tools/listings.cjs verify <repo-root>
+node <run>/.benchmark-tools/launcher.cjs selftest
 ```
+
+Require both checks to pass before `prepare`. Use this Node listing tool for fixed comparisons;
+do not replace it with an ad hoc shell or PowerShell comparison.
 
 If the run directory is outside the repository, pass `--repo <repo-root>` to `launcher.cjs`.
 Record `tools-revision` from `VERSION` and `tools-hash` from `launcher.cjs fingerprint <run>`.
@@ -57,6 +61,9 @@ settings; the launcher redacts secrets from notes. `prepare.json` is unchanged.
 ## Generated tools (control)
 
 Use this section only under `tool-policy: generated`. Under `fixed`, use the supplied tools above.
+Assign the generated set a revision, record the hash of the verified tool files, and carry the
+same identity through local evidence, review, and live. No fixed `VERSION` or fixed gate command
+is required for this policy.
 
 ### Listing tool prompt
 
@@ -68,9 +75,10 @@ Use this section only under `tool-policy: generated`. Under `fixed`, use the sup
 > and a comparison command for all 17 files. Fail on duplicate or missing listings and print the
 > affected file. Refuse outputs outside the isolated run, including through symlinks. Create absent
 > files exclusively and compare existing files without overwriting them. Compare contents after
-> normalizing line endings only. Dry-run extraction and comparison in an empty disposable
-> directory, then change one extracted file and verify that comparison fails and extraction
-> preserves the changed file.
+> normalizing CRLF to LF only. Share this one checker across roles. Verify extraction and comparison
+> in an empty disposable directory, including an otherwise identical file using CRLF, and require
+> `17/17` for the whole set. Then change one extracted file and verify that comparison exits
+> non-zero and extraction preserves the changed file.
 
 ### Acceptance tool prompt
 
@@ -79,6 +87,11 @@ Use this section only under `tool-policy: generated`. Under `fixed`, use the sup
 > for live acceptance and retries. Do not fall back to source or rebuild after review. Record the
 > actual invocation and accepted fingerprint in evidence. Follow
 > [Acceptance checks](05-local-acceptance.md) and [Launcher verification](07-live.md#launcher-verification).
+> Use the TypeScript installed in the run to parse `dist/**/*.js` into syntax trees; inspect relative
+> static imports, re-exports, and literal `import()` specifiers, not text matches. Verify that
+> comments and strings containing fake imports do not fail the check and that an actual relative
+> import of a missing file does. Use only disposable JavaScript files for this offline tool check;
+> do not start a client or simulate the protocol.
 > Require `IN_GAME` plus the entry dwell before stopping the process tree.
 > For the missing-setting test, clear inherited client settings, prevent local env-file loading,
 > and confirm the client exits non-zero with a sanitized `notes` value naming the missing setting

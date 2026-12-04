@@ -40,9 +40,11 @@ planRevision + toolPolicy + toolsRevision + cachePolicy
 + Node.js + npm + OS + model + serverSettingsHash
 ```
 
-The current `plan-revision` is `12`. Record it as `plan-revision: 12`. `tools-revision` is the value
-of `benchmark-tools/VERSION` copied into the run. The retained specification snapshot under
-`docs/spec/` originates from plan revision 4 (commit `275a53b`) and is amended in place for later
+The current `plan-revision` is `13`. Record it as `plan-revision: 13`. For `fixed`,
+`tools-revision` is the value of `benchmark-tools/VERSION` copied into the run; for `generated`,
+record the revision and hash of the verified generated tool set per
+[stage 01](docs/stages/01-tools.md#generated-tools-control). The retained specification snapshot
+under `docs/spec/` originates from plan revision 4 (commit `275a53b`) and is amended in place for later
 plan revisions; it is not regenerated wholesale. `PLANE.md` wins on any conflict.
 
 Compare total run times only inside a series whose complete key matches. `fixed` and `generated`
@@ -138,12 +140,12 @@ another mode. Follow the [run workflow](.claude/skills/run/SKILL.md#persistent-s
 
 | Stage | File | Gate |
 | --- | --- | --- |
-| 00 | [Run scope, isolation, dependencies](docs/stages/00-run-scope.md) | isolated run directory, fresh lockfile, non-live series fields recorded |
-| 01 | [Tools and tool policy](docs/stages/01-tools.md) | compatible fixed tools copied and hash recorded |
-| 02 | [Scaffold and the 17 listings](docs/stages/02-scaffold.md) | 17/17 listings, `package-lock.json`, typecheck `0` |
+| 00 | [Run scope, isolation, dependencies](docs/stages/00-run-scope.md) | writable isolated run directory, versions and non-live series fields recorded |
+| 01 | [Tools and tool policy](docs/stages/01-tools.md) | tool identity recorded; fixed selftest or generated verification passed |
+| 02 | [Scaffold and the 17 listings](docs/stages/02-scaffold.md) | fresh `package-lock.json` from isolated cache; applicable listing comparison and typecheck pass |
 | 03 | [Crypto gate](docs/stages/03-crypto.md) | `self-tests: 12/12`, typecheck `0`, no sockets |
 | 04 | [Network layer, FSMs, entry point](docs/stages/04-fsm.md) | typecheck `0`, build `0` |
-| 05 | [Local acceptance](docs/stages/05-local-acceptance.md) | local status `PASS` in `evidence/local.json` |
+| 05 | [Local acceptance](docs/stages/05-local-acceptance.md) | local `PASS` in `evidence/local.json`, including `17/17` and AST import check |
 | 06 | [One independent pre-network review](docs/stages/06-review.md) | `evidence/review.json` matches the current fingerprint |
 | 07 | [Live acceptance and retries](docs/stages/07-live.md) | the reviewed `dist/index.js` prints `IN_GAME`, completes the [live entry dwell](#live-acceptance-entry-dwell), and is stopped or confirmed exited with cleanup |
 | 08 | [Report and verdict](docs/stages/08-report.md) | `RUN_REPORT.md` complete; `.env` and Git preserved |

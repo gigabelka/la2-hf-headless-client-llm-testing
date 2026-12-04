@@ -20,14 +20,22 @@ one `evidence/local.json` that binds the results to the client and tools identit
 access `.env`, start a client process, or run a synthetic protocol session. A fixed tool that runs such a scenario is
 incompatible with the server-only policy: do not invoke it and mark the series `BLOCKED`.
 
+## Generated tools
+
+Use the verified generated launcher and listing checker from [stage 01](01-tools.md#generated-tools-control).
+They must produce equivalent local results in the same order without invoking fixed commands.
+Record the separate missing-setting check required by the generated contract: the expected
+non-zero exit with a sanitized missing-setting error is a passing negative check, not a build or
+live failure. In fixed runs that case is inspected at [review](06-review.md#review), not executed.
+
 ## Required checks
 
 | Check | Required evidence |
 | --- | --- |
-| Install and typecheck | `npm ci` reproduces the installation from the lockfile; `npm run typecheck` exits `0`. |
+| Install and typecheck | `npm ci` reproduces the installation from the lockfile using the [isolated cache](00-run-scope.md#dependency-installation); `npm run typecheck` exits `0`. |
 | Crypto before connecting | `npm run selftest` exits `0` and reports `self-tests: 12/12`, including KATs; no sockets. |
-| Build | `npm run build` exits `0` and emits `dist/index.js`; every relative module specifier in emitted JavaScript resolves to an existing `.js` file, inspected as syntax nodes. |
-| Listing comparison | `listings.cjs compare` reports `17/17` with no duplicate or missing headings after CRLF normalization. |
+| Build | `npm run build` exits `0` and emits `dist/index.js`; every relative module specifier in emitted JavaScript resolves to an existing `.js` file, inspected as syntax nodes (`import-check.mjs` in fixed, equivalent AST check in generated). |
+| Listing comparison | The verified checker (`listings.cjs compare` in fixed) reports `17/17` with no duplicate or missing headings; only CRLF is normalized to LF. |
 
 `12/12` is the only self-test count required before networking. Benchmark acceptance then requires
 the [live entry dwell](../../PLANE.md#live-acceptance-entry-dwell); `14/14` and final report
@@ -41,5 +49,6 @@ the evidence package intact for the reviewer. An `npm notice` or dotenv tip alon
 use the exit status and required result markers. Keep diagnostics in the saved output. Do not include `.env` values; the launcher redacts
 secret settings.
 
-If a check fails, fix the client or the environment and rerun `launcher local`. Do not proceed to
-review with stale evidence. Continue to [review](06-review.md).
+If a check fails, identify whether the command, tool, environment, or client failed and rerun the
+local checks with the applicable tool policy once the cause is resolved. Never patch a copied
+fixed tool. Do not proceed to review with stale or incomplete evidence. Continue to [review](06-review.md).

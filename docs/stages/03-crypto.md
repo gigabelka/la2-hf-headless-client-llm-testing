@@ -26,8 +26,11 @@ socket phase.
 ## Failure
 
 Do not open sockets over red crypto. If a KAT or round-trip fails, compare the file with the
-listing again, restore the exact text, and rerun. If a fixed tool reports a mismatch, treat it as a
-tool or specification problem: record `FIX_TOOLS.md`, mark the fixed series `BLOCKED`, and fix the
-repository rather than the run copy.
+listing again and preserve the expected vectors. In fixed runs, `listings.cjs verify` checks the
+source listings against the manifest; `compare` checks the extracted files against the source.
+If `verify` passes but `compare` reports a missing or changed run file, restore that file from
+the exact listing and rerun the affected checks. Do not patch the copied tools. If the source
+verification or fixed-tool selftest fails, or tool incompatibility is otherwise confirmed, record
+`FIX_TOOLS.md`, mark the fixed series `BLOCKED`, and fix the repository rather than the run copy.
 
 Continue to [FSM](04-fsm.md).

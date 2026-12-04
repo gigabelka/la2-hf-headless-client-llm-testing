@@ -7,17 +7,22 @@ This stage is for benchmark acceptance only. A request to log in and stay online
 
 ## Gate
 
+For `tool-policy: fixed`:
+
 ```sh
 node .benchmark-tools/launcher.cjs gate <run>
 node .benchmark-tools/launcher.cjs live <run> --mode dist
 ```
+
+For `generated`, use the verified generated launcher and its matching
+[tool and client evidence](01-tools.md#generated-tools-control); do not invoke the fixed commands.
 
 New-client acceptance (Full, Lite, and short plan) must execute the reviewed `dist/index.js`
 directly from the run directory with the current Node executable. Do not rebuild after review
 or use `npm run dev` as a fallback. Existing-client review with live checks may use its recorded
 launch target.
 
-`gate` refuses when local evidence is not `PASS`, the review is missing, the review fingerprint
+The fixed `gate` refuses when local evidence is not `PASS`, the review is missing, the review fingerprint
 or tools identity does not match, the fixed tools changed, the tools revision changed, or another
 client is active. The gate never opens `.env`. After the gate succeeds, `live` reads `.env` once,
 uses that snapshot for the child environment, and records its separate `serverSettingsHash` in live

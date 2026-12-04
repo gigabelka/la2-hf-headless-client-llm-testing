@@ -19,8 +19,9 @@ all 17 listings match and typecheck exits `0`. This early typecheck covers the e
 only, not the authored config, FSMs or entry point. Those are checked after stage 04 and again
 at [local acceptance](05-local-acceptance.md).
 
-Under `tool-policy: generated`, run the generated listing tool's extraction and comparison for the
-same groups. Share one listing tool across roles.
+Under `tool-policy: generated`, run the verified Node listing tool's extraction and comparison
+for the same groups, and use the [dependency installation procedure](00-run-scope.md#dependency-installation).
+Share one listing tool across roles; do not invoke the fixed `prepare` or substitute an ad hoc shell check.
 
 The 17 listings are:
 
@@ -37,6 +38,21 @@ Under `fixed`, read the prose and tables in [setup](../spec/setup.md),
 the extracted files, not the fenced listing bodies. Normalize only line endings when comparing.
 Never overwrite an existing file.
 
+## Recovering from a failed fixed prepare
+
+`prepare` may extract files before an install, child-process, or typecheck failure. Extraction
+refuses to overwrite existing files, so do not simply rerun it in a partially populated directory.
+
+- Preserve the original directory and record the failing command, exit code if available, and
+  sanitized cause. Confirm the previous child processes have exited before any retry. If their
+  state is unknown or the required approval was denied, stop and report `BLOCKED`.
+- After correcting the cause, use the same directory only if you confirmed that the failed
+  command wrote no run artifacts. Otherwise, create a fresh empty run directory and repeat fixed
+  tool setup and `prepare` there with any required command approval. Do not delete the failed
+  files or use them as client inputs for the new directory.
+- Record both attempts, the directory change if any, and the effective cache policy in the
+  [run report](08-report.md). Count this as preparation recovery, not a live retry.
+
 ## Authored scaffold file
 
 Create `src/config.ts` from [PROJECT SETUP](../spec/setup.md). It exports `loadConfig(): Config`,
@@ -49,9 +65,10 @@ empty trimmed value means unset.
 
 ## Gate
 
-- `prepare` exits `0`;
-- `listings.cjs compare` reports `17/17`;
-- `package-lock.json` exists;
-- `npm run typecheck` exits `0`.
+- Fixed: `prepare` exits `0` and `listings.cjs compare` reports `17/17`.
+- Generated: the verified listing tool reports an exact match for all files extracted so far;
+  complete the `17/17` comparison at [local acceptance](05-local-acceptance.md).
+- Both: `package-lock.json` exists and typecheck exits `0` for the available scaffold. State
+  which files the check covered; Full follows its [role handoff](full-roles.md) for authored config.
 
 Continue to [crypto](03-crypto.md).
