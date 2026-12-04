@@ -78,7 +78,12 @@ copied tools, or substitute direct client execution. Apply the separate
 Use one orchestrator-side monotonic clock across stages. For PowerShell, start
 `$timer = [System.Diagnostics.Stopwatch]::StartNew()` in a persistent controller and record
 `$timer.Elapsed.TotalMilliseconds` at each boundary; do not start a new timer per shell call.
-`Get-Date` is not a monotonic substitute. Record total time from before preflight through completion of the report.
+`Get-Date` is not a monotonic substitute. If each tool call starts a separate PowerShell process
+on the same Windows host, save `[System.Diagnostics.Stopwatch]::GetTimestamp()` at preflight and
+at each boundary in the orchestrator, with `[System.Diagnostics.Stopwatch]::Frequency`. Convert
+elapsed ticks using `(end - start) * 1000 / frequency`; do not rely on a `$timer` or run path
+stored in another shell process. Record total time from before preflight through completion of
+the report.
 For fixed tools, measure `tool-preparation-ms` from immediately before copying the tools through
 the end of their permitted verification, excluding client extraction and dependency installation.
 For generated tools, measure `tool-authoring-ms` from the first tool prompt through verification.

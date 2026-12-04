@@ -154,6 +154,12 @@ In Lite, do not launch `crypto-porter`, `fsm-builder`, or `run-debugger` as requ
 only required subagent is the single independent reviewer in stage 06. Use
 [`debug-l2`](.claude/skills/debug-l2/SKILL.md) directly on a retry.
 
+When shell calls run in separate processes, use the cross-call stopwatch readings in
+[stage 00](docs/stages/00-run-scope.md#timing) rather than assuming PowerShell variables survive.
+In [stage 04](docs/stages/04-fsm.md#invariants), pass the shared `statePath` through both FSM calls,
+stop on a failed typecheck, and check remaining bytes before reading any fixed-width field.
+These are clarifications of the existing gates, not changes to run scoring.
+
 ## Reading map
 
 Read this index and the stage you are executing. Under `tool-policy: fixed`, do not read or copy the

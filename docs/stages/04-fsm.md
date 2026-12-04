@@ -51,9 +51,12 @@ Only four files are authored in this stage:
   already call the failure handler. Route caught exceptions through the same single-settlement
   failure and cleanup path. A shared wrapper is sufficient; do not duplicate catches in each
   inner handler.
-- Check the remaining byte count before reading or skipping fixed-size fields. The supplied
-  `PacketReader.readBytes()` and `skip()` do not themselves establish that enough bytes remain:
-  reject truncated Init, CryptInit, and every 21-byte ServerList record.
+- Check the remaining byte count before reading or skipping fixed-size fields, including
+  primitive reads (`readUInt8`, `readUInt16LE`, `readInt32LE`), not just `readBytes()` and `skip()`.
+  One check can cover a consecutive block if it includes every byte read or skipped. Include the
+  opcode, fixed headers and fields of handled packets, both ping formats, and each 21-byte
+  ServerList record. A caught out-of-bounds exception does not replace these checks. Preserve
+  the ignore rule below for unexpected packets, including non-ping `0xFE`.
 - Follow the single-report and exit ordering in [setup](../spec/setup.md), including the success
   call without a `notes` argument.
 
@@ -67,6 +70,12 @@ Only four files are authored in this stage:
   divisible by 8 in all login states, not just `WAIT_INIT`. Include the offending length in `notes`.
 
 ## Checks
+
+Pass the same `statePath` array to `runLogin(cfg, statePath, signal)` and
+`runGame(cfg, input, statePath, signal, onInGame)`; see [module contracts](../spec/contracts.md).
+Run the commands below in order. If typecheck exits nonzero, fix it before starting the build.
+Check the native exit code explicitly when chaining commands (for example `$LASTEXITCODE` in
+Windows PowerShell 5.1).
 
 ```sh
 npm run typecheck
