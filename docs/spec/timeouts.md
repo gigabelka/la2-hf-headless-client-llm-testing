@@ -1,8 +1,8 @@
-<!-- Retained specification snapshot derived from plan revision 4 (commit 275a53b); amended in plan revision 12. PLANE.md is authoritative on conflicts. -->
+<!-- Retained specification snapshot derived from plan revision 4 (commit 275a53b); amended in plan revision 12. PLAN.md is authoritative on conflicts. -->
 
 ## TIMEOUTS & LIVENESS
 
-> Benchmark note: PLANE.md stage 07 requires the live entry dwell after `IN_GAME`; the final
+> Benchmark note: PLAN.md stage 07 requires the live entry dwell after `IN_GAME`; the final
 > post-entry report is not collected in benchmark acceptance.
 
 Every wait in this client is bounded, so a mistake surfaces as a named failure in seconds instead
@@ -35,7 +35,7 @@ of a silent hang. These numbers are part of the spec — use them as written.
   the watchdog before keepalive.
 - For a timed standalone run, the 10 s keepalive window starts when the complete `IN_GAME` line is
   written; a disconnect before it completes is a FAIL. Benchmark acceptance requires the
-  [same entry dwell](../../PLANE.md#live-acceptance-entry-dwell), then stops the client. Persistent
+  [same entry dwell](../../PLAN.md#live-acceptance-entry-dwell), then stops the client. Persistent
   `--stay-online` mode has no fixed session deadline after entry.
 - Settle each stage promise exactly once. Reject on abort, timeout, an explicit server failure, or
   `onClose` before the stage succeeds. `Connection` logs socket errors and signals the FSM

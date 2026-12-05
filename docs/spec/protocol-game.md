@@ -1,4 +1,4 @@
-<!-- Retained specification snapshot derived from plan revision 4 (commit 275a53b); amended in plan revision 12. PLANE.md is authoritative on conflicts. -->
+<!-- Retained specification snapshot derived from plan revision 4 (commit 275a53b); amended in plan revision 12. PLAN.md is authoritative on conflicts. -->
 
 ### PART B — GAME SERVER (flag-driven 16-byte shifting XOR)
 

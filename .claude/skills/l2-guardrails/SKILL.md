@@ -3,7 +3,7 @@ name: l2-guardrails
 description: Check the HighFive client's framing, crypto, state transitions, timeouts, and build before live execution or after protocol edits.
 ---
 
-Verify exact values and edge cases in [PLANE.md](../../../PLANE.md) and the
+Verify exact values and edge cases in [PLAN.md](../../../PLAN.md) and the
 [specification](../../../docs/spec/). Report each violation with the code location and the
 applicable requirement.
 
@@ -15,7 +15,7 @@ handoff and policy-specific evidence, follow [Stage 06](../../../docs/stages/06-
   `12/12` result (including KATs). Otherwise, verify the [known-answer vectors](../../../docs/spec/listings.md)
   and applicable standalone crypto evidence. Code-inspect both runtime assertions; the pre-network
   reviewer cannot observe runtime behavior. Benchmark acceptance requires the
-  [live entry dwell](../../../PLANE.md#live-acceptance-entry-dwell), and `14/14` plus post-entry
+  [live entry dwell](../../../PLAN.md#live-acceptance-entry-dwell), and `14/14` plus post-entry
   report fields remain unverified by inspection.
 - [Framing and pipeline](../../../docs/spec/pipeline.md) apply one length prefix and decrypt each
   encrypted body once before opcode dispatch, including packets later ignored. Process
@@ -36,7 +36,7 @@ handoff and policy-specific evidence, follow [Stage 06](../../../docs/stages/06-
   packet budgets and their exemptions.
 - [Keepalive](../../../docs/spec/protocol-game.md) uses one reply handler for both ping formats in
   every game state. [Timeouts and liveness](../../../docs/spec/timeouts.md) cover early close,
-  watchdog, cleanup, and the [live entry dwell](../../../PLANE.md#live-acceptance-entry-dwell).
+  watchdog, cleanup, and the [live entry dwell](../../../PLAN.md#live-acceptance-entry-dwell).
   Arm the 15 s timer only in eligible `WAIT_*` states; clear it at entry and never rearm it in
   `IN_GAME`, even on a ping or ignored frame. Each stage settles once. Packet dispatch and every
   FSM timer callback, including the GameGuard timeout, catch thrown exceptions at the outer

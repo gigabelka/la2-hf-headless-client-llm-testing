@@ -1,6 +1,6 @@
 # Stage 06 — Independent pre-network review
 
-Parent: [PLANE.md](../../PLANE.md). This file is subordinate to `PLANE.md`.
+Parent: [PLAN.md](../../PLAN.md). This file is subordinate to `PLAN.md`.
 
 In Lite, delegate to one independent, read-only [`guardrails-reviewer`](../../.claude/agents/guardrails-reviewer.md)
 or a general-purpose subagent with the same assignment. A repeat round is not a new role.
@@ -51,7 +51,7 @@ checks for expected errors alone do not satisfy this requirement.
 For `fixed`, inspect the startup path to confirm missing settings are rejected before socket
 creation; label the runtime case unverified. For `generated`, check the non-networked
 missing-setting execution evidence where required by the tool contract. Benchmark acceptance
-requires `12/12` and the [entry dwell](../../PLANE.md#live-acceptance-entry-dwell), not `14/14`;
+requires `12/12` and the [entry dwell](../../PLAN.md#live-acceptance-entry-dwell), not `14/14`;
 `14/14` and post-entry report fields are not proven by inspection. Ping handling is exercised live
 during the dwell. Do not request synthetic dispatch checks.
 

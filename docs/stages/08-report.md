@@ -1,6 +1,6 @@
 # Stage 08 — Report and verdict
 
-Parent: [PLANE.md](../../PLANE.md). This file is subordinate to `PLANE.md`.
+Parent: [PLAN.md](../../PLAN.md). This file is subordinate to `PLAN.md`.
 
 Use [orchestrator timing](00-run-scope.md#timing) for stage and total wall time. Use
 `evidence/prepare.json` and `evidence/local.json` for the command elapsed times they contain;
@@ -20,7 +20,7 @@ Save `RUN_REPORT.md` in the run directory. Include:
   review and handoff wait, each live run, and retries; label overlapping timings;
 - for each attempted live run: actual launch command and accepted fingerprint (including `dist`),
   state path, entry observation and capture method, `connectedMs`, `stayedConnected`, the dwell
-  duration from [PLANE.md](../../PLANE.md#live-acceptance-entry-dwell), confirmed cleanup, and any
+  duration from [PLAN.md](../../PLAN.md#live-acceptance-entry-dwell), confirmed cleanup, and any
   redacted notes available before entry; record `12/12` as local evidence and do not claim `14/14`
   or final report artifacts unless a standalone run observed them — label them unverified in a
   benchmark run;
@@ -40,7 +40,7 @@ was removed for clean delivery or retained unchanged for offline inspection, per
 Treat npm notices on stderr as informational unless a check actually failed. An unknown packet
 within the applicable budget is not itself a failure. No final client report is expected after the
 intentional stop that follows a completed
-[entry dwell](../../PLANE.md#live-acceptance-entry-dwell). If not observed, mark early `UserInfo`,
+[entry dwell](../../PLAN.md#live-acceptance-entry-dwell). If not observed, mark early `UserInfo`,
 the reason for leaving `WAIT_GG_AUTH`, and each missing
 [final report field](07-live.md#live-acceptance) unverified. Report unavailable measurements as
 unavailable, not zero.
@@ -49,7 +49,7 @@ unavailable, not zero.
 
 - `PASS` (final verdict): the required pre-network checks and review passed, and the reviewed
   `dist/index.js` printed `IN_GAME`, completed the
-  [entry dwell](../../PLANE.md#live-acceptance-entry-dwell), and was stopped or confirmed exited
+  [entry dwell](../../PLAN.md#live-acceptance-entry-dwell), and was stopped or confirmed exited
   with cleanup for a new client. For existing clients with live checks, apply the recorded review
   scope and launch target; a live scope includes the entry dwell. After the dwell, stop or confirm
   the exit of the client and write the report without further live checks. For an offline-only

@@ -1,8 +1,8 @@
-# PLANE — Headless Lineage 2 HighFive Build Benchmark
+# PLAN — Headless Lineage 2 HighFive Build Benchmark
 
 Give the agent this instruction from the repository root.
 
-> Follow `PLANE.md` in From Scratch Lite mode with `tool-policy: fixed`. Build the client, obtain
+> Follow `PLAN.md` in From Scratch Lite mode with `tool-policy: fixed`. Build the client, obtain
 > independent review, and report the build and live connection results. Live acceptance uses the
 > repository `.env` to authenticate to its configured login server and the selected game server.
 
@@ -12,9 +12,9 @@ for the live entry dwell defined below. The agent creates the client files, inst
 runs the checks, waits for the results, and fixes reproducible defects within the run. Deliver the
 client directory and a report with measured results.
 
-`PLANE.md` is the index and the source of precedence. The stage and specification files under
+`PLAN.md` is the index and the source of precedence. The stage and specification files under
 [`docs/`](docs/) are normative parts of this plan. If this file and a stage or specification file
-disagree, `PLANE.md` wins. `PLANE.md` takes precedence over `README.md` and `.claude/`.
+disagree, `PLAN.md` wins. `PLAN.md` takes precedence over `README.md` and `.claude/`.
 
 ## Benchmark modes
 
@@ -45,11 +45,11 @@ The current `plan-revision` is `13`. Record it as `plan-revision: 13`. For `fixe
 record the revision and hash of the verified generated tool set per
 [stage 01](docs/stages/01-tools.md#generated-tools-control). The retained specification snapshot
 under `docs/spec/` originates from plan revision 4 (commit `275a53b`) and is amended in place for later
-plan revisions; it is not regenerated wholesale. `PLANE.md` wins on any conflict.
+plan revisions; it is not regenerated wholesale. `PLAN.md` wins on any conflict.
 
 Compare total run times only inside a series whose complete key matches. `fixed` and `generated`
 runs are different series even on the same plan revision. `cold-online` and `seeded-offline` are
-different subseries. Comparative runs require exactly Node.js `24.15.0`; otherwise report
+different subseries. Comparative runs require exactly Node.js `24.21.0`; otherwise report
 `BLOCKED` at preflight. Use a newer `24.x` only for an explicitly requested out-of-series run,
 record its exact version and mark it `incomparable`.
 

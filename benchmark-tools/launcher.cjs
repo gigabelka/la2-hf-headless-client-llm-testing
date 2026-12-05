@@ -60,7 +60,7 @@ function normalizeLineEndings(text) {
 function findRepoRoot(start) {
   let current = path.resolve(start);
   for (;;) {
-    if (fs.existsSync(path.join(current, '.git')) || fs.existsSync(path.join(current, 'PLANE.md'))) {
+    if (fs.existsSync(path.join(current, '.git')) || fs.existsSync(path.join(current, 'PLAN.md'))) {
       return current;
     }
     const parent = path.dirname(current);

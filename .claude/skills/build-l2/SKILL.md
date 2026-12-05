@@ -19,13 +19,13 @@ description: Scaffold or build a HighFive client locally.
   order from its directory. Require exit 0 for all three, self-test `12/12`, and the
   [emitted JavaScript checks](../../../docs/stages/05-local-acceptance.md). A complete new-client
   benchmark also needs `IN_GAME` plus the
-  [entry dwell](../../../PLANE.md#live-acceptance-entry-dwell). Verify protocol behavior only on a
+  [entry dwell](../../../PLAN.md#live-acceptance-entry-dwell). Verify protocol behavior only on a
   live server; do not run socket-free or synthetic dispatch checks. Mark unobserved branches
   unverified.
 
 ## New-client benchmark
 
-Follow the [stage order](../../../PLANE.md#stage-order). Do not duplicate it here. For Lite, start
+Follow the [stage order](../../../PLAN.md#stage-order). Do not duplicate it here. For Lite, start
 with [tools](../../../docs/stages/01-tools.md), then
 [scaffold](../../../docs/stages/02-scaffold.md), [crypto](../../../docs/stages/03-crypto.md),
 [FSM](../../../docs/stages/04-fsm.md), [local acceptance](../../../docs/stages/05-local-acceptance.md),

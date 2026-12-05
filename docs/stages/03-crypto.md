@@ -1,6 +1,6 @@
 # Stage 03 — Crypto gate
 
-Parent: [PLANE.md](../../PLANE.md). This file is subordinate to `PLANE.md`.
+Parent: [PLAN.md](../../PLAN.md). This file is subordinate to `PLAN.md`.
 
 The six crypto modules, `src/crypto/selfTests.ts`, and `src/selftest.ts` are extracted verbatim by
 the listing tool from [the listings](../spec/listings.md). Do not rewrite, simplify, or retype the
@@ -19,7 +19,7 @@ the source comparison.
 
 The two later runtime checks (`modulus is 128 bytes` and `charCount >= 1`) are added by the FSM
 stage and bring a successful **standalone** run to `self-tests: 14/14`. Benchmark acceptance does
-not require `14/14`: it requires the [entry dwell](../../PLANE.md#live-acceptance-entry-dwell), so
+not require `14/14`: it requires the [entry dwell](../../PLAN.md#live-acceptance-entry-dwell), so
 `14/14` is unverified there and must not be synthesized. Do not move the crypto checks into the
 socket phase.
 

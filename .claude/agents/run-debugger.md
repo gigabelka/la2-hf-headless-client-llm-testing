@@ -11,7 +11,7 @@ Run the assigned checks and report the observed outcome in English.
 For the [full role sequence](../../docs/stages/full-roles.md) live acceptance handoff, verify that
 the local evidence and independent review match the final client, then run the single live
 acceptance check through the assigned launcher: capture `IN_GAME`, require the
-[entry dwell](../../PLANE.md#live-acceptance-entry-dwell), stop the process tree, and confirm
+[entry dwell](../../PLAN.md#live-acceptance-entry-dwell), stop the process tree, and confirm
 cleanup. Check the
 [launcher verification](../../docs/stages/07-live.md#launcher-verification) evidence and send stale
 or incomplete evidence back to the orchestrator. Record review, permission decisions, and each live

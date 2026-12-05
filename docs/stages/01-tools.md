@@ -1,6 +1,6 @@
 # Stage 01 — Tools and tool policy
 
-Parent: [PLANE.md](../../PLANE.md). This file is subordinate to `PLANE.md`.
+Parent: [PLAN.md](../../PLAN.md). This file is subordinate to `PLAN.md`.
 
 ## Tool policy and series key
 

@@ -1,6 +1,6 @@
 # Existing client review workflow
 
-Parent: [PLANE.md](../../PLANE.md). This file is subordinate to `PLANE.md`.
+Parent: [PLAN.md](../../PLAN.md). This file is subordinate to `PLAN.md`.
 
 Use this mode only when the user requests it explicitly. Record it as a separate series.
 
@@ -12,7 +12,7 @@ Use this mode only when the user requests it explicitly. Record it as a separate
    [`guardrails-reviewer`](../../.claude/agents/guardrails-reviewer.md), which applies the
    [l2-guardrails](../../.claude/skills/l2-guardrails/SKILL.md) checklist, then runs the live
    baseline through the
-   [entry dwell](../../PLANE.md#live-acceptance-entry-dwell). Record any finding that prevents a
+   [entry dwell](../../PLAN.md#live-acceptance-entry-dwell). Record any finding that prevents a
    live baseline.
 3. Fix defects or simplify the client, then repeat the affected local checks, without synthetic protocol sessions. When live checks are in scope, use the same commands, settings, and
    criteria as for the baseline, with [Retrying live acceptance](07-live.md#retrying-live-acceptance)
@@ -27,4 +27,4 @@ for implementation behavior and its run report for the checks and handoffs that 
 
 For an offline-only review, `PASS` requires completion of the review and all applicable local
 checks. When live is in scope, full `PASS` requires one live run that prints `IN_GAME`, completes
-the [entry dwell](../../PLANE.md#live-acceptance-entry-dwell), and has confirmed cleanup.
+the [entry dwell](../../PLAN.md#live-acceptance-entry-dwell), and has confirmed cleanup.

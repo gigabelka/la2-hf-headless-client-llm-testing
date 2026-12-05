@@ -1,4 +1,4 @@
-<!-- Retained specification snapshot (plan revision 4, commit 275a53b). PLANE.md is authoritative on conflicts. -->
+<!-- Retained specification snapshot (plan revision 4, commit 275a53b). PLAN.md is authoritative on conflicts. -->
 
 ## PROTOCOL REFERENCE (field-by-field)
 

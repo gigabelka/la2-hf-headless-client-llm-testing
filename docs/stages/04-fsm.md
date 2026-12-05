@@ -1,6 +1,6 @@
 # Stage 04 — Network layer, FSMs, and entry point
 
-Parent: [PLANE.md](../../PLANE.md). This file is subordinate to `PLANE.md`.
+Parent: [PLAN.md](../../PLAN.md). This file is subordinate to `PLAN.md`.
 
 Only four files are authored in this stage:
 
@@ -43,7 +43,7 @@ Only four files are authored in this stage:
 - Print `IN_GAME` exactly once, from the game stage, and clear the 45 s watchdog synchronously.
 - Clear per-state timers, the watchdog, and keepalive timers before resolving.
 - After `IN_GAME`, keep the timed keepalive armed for the
-  [entry dwell](../../PLANE.md#live-acceptance-entry-dwell) and keep answering pings;
+  [entry dwell](../../PLAN.md#live-acceptance-entry-dwell) and keep answering pings;
   `--stay-online` replaces the deadline with no post-entry timer. Clear stage timers only on final
   exit.
 - Guard each state transition with `assertState`. Catch exceptions at the outer boundary of

@@ -1,6 +1,6 @@
-<!-- Retained specification snapshot derived from plan revision 4 (commit 275a53b); amended in plan revision 12. PLANE.md is authoritative on conflicts. -->
+<!-- Retained specification snapshot derived from plan revision 4 (commit 275a53b); amended in plan revision 12. PLAN.md is authoritative on conflicts. -->
 
-# TEST PROMPT — Build a Headless Lineage 2 Auto-Login Client (Node.js 24.15.0 + TypeScript)
+# TEST PROMPT — Build a Headless Lineage 2 Auto-Login Client (Node.js 24.21.0 + TypeScript)
 
 > The client automatically connects, authenticates, enters the game world with the selected
 > character, and stays connected while answering server pings.
@@ -57,7 +57,7 @@ per file is fine. All code comments in English.
 
 ## HARD CONSTRAINTS (read carefully — most failures come from breaking these)
 
-1. **Node.js 24.15.0** is the benchmark target. See Run scope and inputs for newer Node.js 24 releases. Use **TypeScript** with strict mode enabled.
+1. **Node.js 24.21.0** is the benchmark target. See Run scope and inputs for newer Node.js 24 releases. Use **TypeScript** with strict mode enabled.
 2. **Packet integer fields are little-endian.** Embedded formats such as RSA DER keep their own encoding.
 3. **Packet framing.** The wire frame is `[uint16LE size][body]`. The size field **includes itself**,
    so a 5-byte frame has size `0x0005`. The plaintext body is `[1-byte opcode][payload...]`.
@@ -124,7 +124,7 @@ l2-headless-client/
   "name": "l2-headless-client",
   "version": "1.0.0",
   "type": "module",
-  "engines": { "node": ">=24.15.0" },
+  "engines": { "node": ">=24.21.0" },
   "scripts": {
     "dev": "node --experimental-strip-types src/index.ts",
     "selftest": "node --experimental-strip-types src/selftest.ts",
@@ -242,7 +242,7 @@ program: running `npm run dev` executes the whole flow in one pass.
 4. Open a fresh game connection with that session data, select the character, and enter the
    world.
 5. Answer server pings for 10 seconds, then close the socket cleanly and exit 0. (The separate
-   `--stay-online` mode has no post-entry deadline; see `PLANE.md`.) The `IN_GAME` line is printed
+   `--stay-online` mode has no post-entry deadline; see `PLAN.md`.) The `IN_GAME` line is printed
    by the **game stage**, on `UserInfo` (see `### PART B`) — `index.ts` must not print it a second
    time. It marks entry into the world. The final report records the outcome of keepalive.
 

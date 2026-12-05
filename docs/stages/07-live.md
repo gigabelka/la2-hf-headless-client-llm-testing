@@ -1,9 +1,9 @@
 # Stage 07 — Live acceptance and retries
 
-Parent: [PLANE.md](../../PLANE.md). This file is subordinate to `PLANE.md`.
+Parent: [PLAN.md](../../PLAN.md). This file is subordinate to `PLAN.md`.
 
 This stage is for benchmark acceptance only. A request to log in and stay online follows the
-[persistent server session](../../PLANE.md#persistent-server-session) workflow instead.
+[persistent server session](../../PLAN.md#persistent-server-session) workflow instead.
 
 ## Gate
 
@@ -30,7 +30,7 @@ evidence. A retry in the same directory must match the prior live settings hash.
 retains the attempted runs in `evidence/live.json` and writes each
 `evidence/live-dist-<attempt>.json` separately for compiled launches (`live-dev-<attempt>.json`
 for explicit dev launches). A run directory cannot mix targets across attempts. The launcher refuses
-to retry after an attempt that completed the [entry dwell](../../PLANE.md#live-acceptance-entry-dwell),
+to retry after an attempt that completed the [entry dwell](../../PLAN.md#live-acceptance-entry-dwell),
 or when process-tree cleanup was not confirmed. It allows a retry when a prior attempt ended before
 the dwell — including one that printed `IN_GAME` but did not complete the dwell — provided cleanup
 was confirmed, the settings hash and launch target match, and the current client evidence passes the
@@ -70,7 +70,7 @@ approval does not authorize `live`; request any required live approval only afte
 
 After the gate, start one live client with settings from the source `.env` and capture stdout by
 complete lines. A complete standalone stdout line `IN_GAME` confirms entry and starts the
-[entry dwell](../../PLANE.md#live-acceptance-entry-dwell). Keep the client running and answering
+[entry dwell](../../PLAN.md#live-acceptance-entry-dwell). Keep the client running and answering
 pings for the whole dwell. If the process exits, disconnects, or is otherwise terminated before the
 dwell completes, record the attempt as `FAIL`; do not accept entry evidence. If the dwell
 completes, stop the client and its process tree or confirm its exit, confirm cleanup, preserve the
@@ -97,7 +97,7 @@ synthetic run. Keep credentials and session data out of notes.
 ## Retrying live acceptance
 
 If a live attempt fails before `IN_GAME`, or prints `IN_GAME` but the session ends before the
-[entry dwell](../../PLANE.md#live-acceptance-entry-dwell) completes, record the last state and
+[entry dwell](../../PLAN.md#live-acceptance-entry-dwell) completes, record the last state and
 sanitized notes, then diagnose with [`debug-l2`](../../.claude/skills/debug-l2/SKILL.md). If a fix
 changes the client, refresh the applicable local evidence and obtain a fresh
 [review verdict](06-review.md#repeat-review). Under `tool-policy: fixed`, budget a full

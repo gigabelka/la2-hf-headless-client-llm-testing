@@ -1,18 +1,18 @@
 ---
 name: run
-description: Connect a HighFive client and keep the character online, run a timed smoke check, or perform benchmark acceptance under PLANE.md.
+description: Connect a HighFive client and keep the character online, run a timed smoke check, or perform benchmark acceptance under PLAN.md.
 ---
 
 ## Benchmark acceptance
 
-Follow the [stage order](../../../PLANE.md#stage-order), then the
+Follow the [stage order](../../../PLAN.md#stage-order), then the
 [local acceptance](../../../docs/stages/05-local-acceptance.md),
 [review](../../../docs/stages/06-review.md), [live](../../../docs/stages/07-live.md), and
 [report](../../../docs/stages/08-report.md) stages. For the full role sequence, use
 [full-roles](../../../docs/stages/full-roles.md). For an existing client, use
 [existing-review](../../../docs/stages/existing-review.md). For a new client, the benchmark must launch the reviewed
-`dist/index.js`, not `npm run dev`. PLANE benchmark acceptance requires a complete `IN_GAME`
-line followed by the [entry dwell](../../../PLANE.md#live-acceptance-entry-dwell); after the dwell
+`dist/index.js`, not `npm run dev`. PLAN benchmark acceptance requires a complete `IN_GAME`
+line followed by the [entry dwell](../../../PLAN.md#live-acceptance-entry-dwell); after the dwell
 the launcher stops the client and confirms cleanup. `14/14`, the final report, and its
 `pingsAnswered` count are not collected and are recorded unverified; ping replies are exercised
 during the dwell.
@@ -21,7 +21,7 @@ during the dwell.
 
 Use this path when the user asks to connect to the server, log in with the character, or keep the
 character online without asking for a benchmark or timed smoke check. Follow the
-[persistent session contract](../../../PLANE.md#persistent-server-session).
+[persistent session contract](../../../PLAN.md#persistent-server-session).
 
 1. Select the client directory and verify `npm run typecheck` and `npm run selftest` (`12/12`).
    Inspect whether the client implements `--stay-online`. If not, the persistent session is not

@@ -1,6 +1,6 @@
 # Full From Scratch role sequence
 
-Parent: [PLANE.md](../../PLANE.md). This file applies to the self-contained and short-reference
+Parent: [PLAN.md](../../PLAN.md). This file applies to the self-contained and short-reference
 From Scratch prompts, not to Lite.
 
 The orchestrator launches each required role through the platform's subagent mechanism and waits

@@ -1,15 +1,15 @@
-<!-- Retained specification snapshot derived from plan revision 4 (commit 275a53b); amended in plan revision 12. PLANE.md is authoritative on conflicts. -->
+<!-- Retained specification snapshot derived from plan revision 4 (commit 275a53b); amended in plan revision 12. PLAN.md is authoritative on conflicts. -->
 
 # HighFive Client Specification (Retained Snapshot)
 
 This directory is the retained normative client specification: protocol bytes, module interfaces,
 listings, and the report format. The snapshot was created at plan revision 4 (source revision
 `275a53b`) and is amended in place in the current revision; the current revision is stated in
-[PLANE.md](../../PLANE.md). The directory is not regenerated on every plan revision.
+[PLAN.md](../../PLAN.md). The directory is not regenerated on every plan revision.
 
-**`PLANE.md` is the authoritative source.** `PLANE.md` wins on any disagreement about the workflow,
+**`PLAN.md` is the authoritative source.** `PLAN.md` wins on any disagreement about the workflow,
 acceptance, series, or policy; this directory adds the protocol specification to it. If the
-protocol text and `PLANE.md` disagree, `PLANE.md` wins.
+protocol text and `PLAN.md` disagree, `PLAN.md` wins.
 
 **Listings are not copied by hand.** The 17 verbatim listings are extracted by the deterministic
 extractor `benchmark-tools/listings.cjs` (manifest `benchmark-tools/listings.json`) from the files
@@ -34,7 +34,7 @@ rewrite or move code from the listings by hand — use the extractor.
 ## Acceptance scope
 
 A benchmark run requires holding the connection after `IN_GAME` for the live entry dwell
-([PLANE.md](../../PLANE.md#live-acceptance-entry-dwell)). `14/14`, the ping/pong counter, and the
+([PLAN.md](../../PLAN.md#live-acceptance-entry-dwell)). `14/14`, the ping/pong counter, and the
 final report of a standalone run are marked `unverified` in a benchmark rather than `failed`; a
 missed ping that breaks the session is a `FAIL`. Synthetic fixtures and socket-free dispatch are
 not used in this repository.
@@ -42,12 +42,12 @@ not used in this repository.
 ## Updating the snapshot
 
 After editing text, verify the listings with `node benchmark-tools/listings.cjs verify .`
-from the repository root. Keep the `planRevision` field in `listings.json` in sync with `PLANE.md`.
+from the repository root. Keep the `planRevision` field in `listings.json` in sync with `PLAN.md`.
 Recalculate `sha256` only when the listings change; bump `toolsRevision` on any tool change and
 start a new series. Do not create synthetic Init fixtures or socket-free dispatch.
 
 ## Reminders
 
-- The source of truth for the workflow and acceptance is `PLANE.md`; this directory is a retained protocol snapshot.
+- The source of truth for the workflow and acceptance is `PLAN.md`; this directory is a retained protocol snapshot.
 - Every file starts with the `<!-- Retained specification snapshot ... -->` comment.
 - Code listings are extracted with `benchmark-tools/listings.cjs`, not copied by hand.

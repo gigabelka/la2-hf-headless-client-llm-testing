@@ -1,6 +1,6 @@
 # Stage 02 — Scaffold and the 17 listings
 
-Parent: [PLANE.md](../../PLANE.md). This file is subordinate to `PLANE.md`.
+Parent: [PLAN.md](../../PLAN.md). This file is subordinate to `PLAN.md`.
 
 ## Extract and compare
 

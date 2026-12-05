@@ -1,6 +1,6 @@
 # benchmark-tools
 
-Versioned harness for the HighFive benchmark. `PLANE.md` is authoritative; this directory
+Versioned harness for the HighFive benchmark. `PLAN.md` is authoritative; this directory
 implements the fixed-tool policy described in [the tools stage](../docs/stages/01-tools.md).
 
 The tools are harness code, not client inputs. Under `tool-policy: fixed`, copy this directory
@@ -8,7 +8,7 @@ verbatim to `<run>/.benchmark-tools/`, record `tools-revision` and `tools-hash`,
 `node .benchmark-tools/launcher.cjs selftest`. Do not edit the copy inside a run. Remove it before
 delivery only after `evidence/` and `RUN_REPORT.md` are complete.
 
-The repository follows the server-only protocol verification policy in `PLANE.md`. No tool in this
+The repository follows the server-only protocol verification policy in `PLAN.md`. No tool in this
 directory may start a synthetic client, a simulated server, a socket-free dispatch run, or a
 process-tree fixture: protocol behavior is verified on the configured live server only.
 
@@ -40,7 +40,7 @@ required for new-client acceptance. The two explicit dev forms run `npm run dev`
 existing-client workflows only. Retries must keep the original launch target.
 
 Live acceptance waits for a complete standalone `IN_GAME` line, keeps the client connected for the
-[entry dwell](../PLANE.md#live-acceptance-entry-dwell), then stops or confirms the exit of the
+[entry dwell](../PLAN.md#live-acceptance-entry-dwell), then stops or confirms the exit of the
 process tree and confirms cleanup. A run that ends before the dwell completes fails; a completed
 dwell is final and is not retried. The dwell is measured on a monotonic clock from the observed
 line; a clean client-initiated exit is scored with a 250 ms stdout/clock-skew allowance, and a
@@ -59,7 +59,7 @@ A run that contains or invokes such a tool is `BLOCKED`.
 - `launcher.cjs` runs one monotonic clock per stage. Live runs use a 120-second external deadline,
   read the source `.env` at each launch, inject only client settings, clear inherited `L2_*`
   values, preserve the absence of `L2_GAME_IP`, wait for a complete standalone `IN_GAME` line plus
-  the [entry dwell](../PLANE.md#live-acceptance-entry-dwell), then stop the process tree and confirm
+  the [entry dwell](../PLAN.md#live-acceptance-entry-dwell), then stop the process tree and confirm
   cleanup before writing evidence. An exit before the dwell completes fails the attempt. On timeout
   it kills the process tree and confirms cleanup.
 - `prepare`, `local`, `gate`, and `fingerprint` do not access `.env`; `live` reads it only once

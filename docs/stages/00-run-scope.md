@@ -1,13 +1,13 @@
 # Stage 00 — Run scope, isolation, and dependencies
 
-Parent: [PLANE.md](../../PLANE.md). This file is subordinate to `PLANE.md`.
+Parent: [PLAN.md](../../PLAN.md). This file is subordinate to `PLAN.md`.
 
 ## Workspace
 
 1. Before creating the run directory, start the total timer and run `node --version` and
    `npm --version`. Record the actual versions, absolute repository path, OS, model, run mode,
    plan revision, `tool-policy`, `tools-revision`, and `cache-policy`. The target Node.js version
-   is exactly `24.15.0` for comparative runs. If unavailable, report `BLOCKED` before creating
+   is exactly `24.21.0` for comparative runs. If unavailable, report `BLOCKED` before creating
    the run directory. Use a newer `24.x` only for an explicitly requested out-of-series run;
    record the exact version and mark the run `incomparable`.
 2. Create a unique, empty directory in a writable temporary location. If subagents can only access
@@ -43,7 +43,7 @@ Never compare a `fixed` run with a `generated` run, or a `cold-online` run with 
 the login and game server settings, including the literal `L2_GAME_IP` value (empty when unset);
 credentials are excluded. Compute it only at authorized live launch, not during offline setup or
 review. If no launch was attempted, mark the hash unavailable and do not compare the run with live
-series. Use the current `plan-revision` from [PLANE.md](../../PLANE.md#series-key).
+series. Use the current `plan-revision` from [PLAN.md](../../PLAN.md#series-key).
 
 ## Execution environment
 
