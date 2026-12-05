@@ -40,9 +40,10 @@ Open detailed output if evidence is missing, stale, or contradictory.
 On the first round, apply all applicable [l2-guardrails](../../.claude/skills/l2-guardrails/SKILL.md).
 Focus manual inspection on behavior not proven by local checks: framing and decryption,
 login/game transitions and edge branches, timers/cleanup, reporting, and secret handling.
-Read the relevant specification sections, not the whole specification. Explicitly verify all four
-[stage 04 invariants](04-fsm.md#invariants) for the unknown budget (including non-ping `0xFE`),
-`statePath` and watchdog notes, ordered PASS artifacts, and block alignment in all login states.
+Read the relevant specification sections, not the whole specification. Explicitly verify every
+[stage 04 invariant](04-fsm.md#invariants), including the unknown budget (including non-ping
+`0xFE`), `statePath` and watchdog notes, ordered PASS artifacts, block alignment in all login
+states, and the remaining-byte check before each fixed-width read or skip.
 Trace packet dispatch and each FSM timer callback (including the GameGuard timeout) to verify
 that any thrown exception reaches the same single-settlement failure and cleanup path. Explicit
 checks for expected errors alone do not satisfy this requirement.

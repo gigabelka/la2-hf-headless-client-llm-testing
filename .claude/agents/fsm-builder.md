@@ -8,10 +8,12 @@ Respond in Russian. Own the FSM handoff in the [full role sequence](../../docs/s
 This role is part of the full From Scratch workflow, not Lite. Verify the completed crypto handoff
 before implementing in the assigned run directory.
 
-1. Extract and compare the network group with the run's listing tool. Implement
-   `src/login/LoginClient.ts`, `src/game/GameClient.ts`, and `src/index.ts` against the
+1. Extract and compare the network group with the run's listing tool; when a fixed `prepare`
+   already extracted it, run only the comparison. Implement `src/login/LoginClient.ts`,
+   `src/game/GameClient.ts`, and `src/index.ts` against the
    [module contracts](../../docs/spec/contracts.md) and
-   [packet pipeline](../../docs/spec/pipeline.md). Keep edits inside those four files.
+   [packet pipeline](../../docs/spec/pipeline.md). Keep edits inside those three files and the
+   existing `src/config.ts`. `src/net/Connection.ts` is a verbatim listing; leave it unchanged.
 2. Use the [common GameGuard transition](../../docs/spec/timeouts.md) and the
    [shared ping handler](../../docs/spec/protocol-game.md).
 3. Run `npm run typecheck` and `npm run build`. Hand off when both exit 0 and the client has one

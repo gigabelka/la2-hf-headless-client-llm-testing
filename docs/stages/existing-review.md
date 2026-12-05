@@ -8,7 +8,10 @@ Use this mode only when the user requests it explicitly. Record it as a separate
    isolated review directory and record the applicable local checks on the baseline before
    changing its code.
 2. When live checks are in scope, the main agent obtains an independent pre-network review of the
-   baseline and its local evidence, then runs the live baseline through the
+   baseline and its local evidence from the read-only
+   [`guardrails-reviewer`](../../.claude/agents/guardrails-reviewer.md), which applies the
+   [l2-guardrails](../../.claude/skills/l2-guardrails/SKILL.md) checklist, then runs the live
+   baseline through the
    [entry dwell](../../PLANE.md#live-acceptance-entry-dwell). Record any finding that prevents a
    live baseline.
 3. Fix defects or simplify the client, then repeat the affected local checks, without synthetic protocol sessions. When live checks are in scope, use the same commands, settings, and

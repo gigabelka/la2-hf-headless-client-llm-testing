@@ -9,7 +9,8 @@ This role is part of the full From Scratch workflow, not Lite. Use only the assi
 
 1. Verify the scaffold handoff includes `src/types.ts`, `src/debug/DebugTools.ts`, and installed
    dependencies. Report missing prerequisites to the orchestrator.
-2. For a fresh group, extract and compare it with the run's listing tool. For an assigned repair,
+2. For a fresh group, extract and compare it with the run's listing tool; when a fixed `prepare`
+   already extracted it, run only the comparison. For an assigned repair,
    compare the existing file to the matching [listing](../../docs/spec/listings.md), restore the
    confirmed mismatch in that file, and compare again. Use the checker when available or compare
    the exact listing directly. Preserve the expected KAT values, including the Init decryption

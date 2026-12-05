@@ -20,7 +20,12 @@ handoff and policy-specific evidence, follow [Stage 06](../../../docs/stages/06-
 - [Framing and pipeline](../../../docs/spec/pipeline.md) apply one length prefix and decrypt each
   encrypted body once before opcode dispatch, including packets later ignored. Process
   pre-initialization game traffic as plaintext. Check [opcodes](../../../docs/spec/opcodes.md)
-  against both direction maps.
+  against both direction maps. Each login body is a multiple of 8 in every login state after the
+  frame prefix is removed and before decryption.
+- Before every fixed-width read or skip, the code checks the remaining byte count, including
+  primitive reads such as `readUInt8` and `readInt32LE`: the opcode, fixed headers and fields of
+  handled packets, both ping formats, and each 21-byte ServerList record. A caught out-of-bounds
+  exception does not replace these checks.
 - [Login](../../../docs/spec/protocol-login.md) uses the correct Init and AuthLogin pipeline and
   treats the `Init` revision as informational, never comparing it with game `L2_PROTOCOL`, and
   selects the configured server record with the specified host override and port fallback. Check
@@ -33,7 +38,9 @@ handoff and policy-specific evidence, follow [Stage 06](../../../docs/stages/06-
   every game state. [Timeouts and liveness](../../../docs/spec/timeouts.md) cover early close,
   watchdog, cleanup, and the [live entry dwell](../../../PLANE.md#live-acceptance-entry-dwell).
   Arm the 15 s timer only in eligible `WAIT_*` states; clear it at entry and never rearm it in
-  `IN_GAME`, even on a ping or ignored frame. Each stage settles once.
+  `IN_GAME`, even on a ping or ignored frame. Each stage settles once. Packet dispatch and every
+  FSM timer callback, including the GameGuard timeout, catch thrown exceptions at the outer
+  boundary and route them to the same single-settlement failure and cleanup path.
 - For changes to ping or GameGuard dispatch, inspect the code against the specification and report
   branches the live server did not exercise as unverified. Do not run socket-free dispatch or
   synthetic Init fixtures.

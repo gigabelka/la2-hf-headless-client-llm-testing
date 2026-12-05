@@ -13,7 +13,8 @@ Save `RUN_REPORT.md` in the run directory. Include:
 - `plan-revision`, `tool-policy`, `tools-revision`, `tools-hash`, `cache-policy`;
 - the full series key, including the settings hash from live evidence; if not launched, mark
   the hash unavailable and do not compare with live series;
-- the subagent roles that ran (in Lite: the single reviewer only);
+- the subagent roles that ran (in Lite the reviewer is the only required role; list any diagnostic
+  delegation during a retry separately, with its reason);
 - a table with each command, elapsed time, exit code, and observed result;
 - wall-time breakdown into dependency installation, tool preparation/authoring, local checks,
   review and handoff wait, each live run, and retries; label overlapping timings;

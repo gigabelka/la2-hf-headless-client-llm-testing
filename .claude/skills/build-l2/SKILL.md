@@ -1,6 +1,6 @@
 ---
 name: build-l2
-description: Scaffold or build a HighFive client locally, or run a new-client benchmark under PLANE.md.
+description: Scaffold or build a HighFive client locally.
 ---
 
 ## Local scaffold or build
