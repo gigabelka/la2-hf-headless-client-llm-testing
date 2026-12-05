@@ -1,13 +1,13 @@
 {
   "schema": 1,
-  "planRevision": "12",
+  "planRevision": "14",
   "listingCount": 17,
   "listings": [
     {
       "file": "package.json",
       "group": "scaffold",
       "source": "docs/spec/setup.md",
-      "sha256": "9a9a0e4ac58a4115493d33ca03ffc0efb07d508272f9ebd16df8754eb6d6d993"
+      "sha256": "e646ccb2503be100d982c19349688c5c4f6a36dcf5ca67ff537b255ebe8d9e86"
     },
     {
       "file": "tsconfig.json",

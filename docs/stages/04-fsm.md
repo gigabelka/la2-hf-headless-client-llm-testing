@@ -15,6 +15,8 @@ Only four files are authored in this stage:
 
 ## Read
 
+Read this list in one batch.
+
 - [Module contracts](../spec/contracts.md) for the exact exported surface.
 - [Packet pipeline](../spec/pipeline.md) for framing, one decrypt per body, and send semantics.
 - [Timeouts and liveness](../spec/timeouts.md) for budgets, no-progress timers, and cleanup.
@@ -24,7 +26,11 @@ Only four files are authored in this stage:
   and the [report and socket-phase prose](../spec/listings.md#L910-L944) for artifact order,
   the 128-byte modulus check, and `14/14`. Under `fixed`, skip fenced code and inspect
   extracted files when code is needed.
-- [Opcode map](../spec/opcodes.md) for both direction maps.
+- [Opcode map](../spec/opcodes.md) for both direction maps: the prose at L1-56 only.
+- When a check needs code, inspect the extracted `src/game/Opcodes.ts`,
+  `src/net/PacketReader.ts`, `src/net/PacketWriter.ts`, `src/net/Connection.ts`, and
+  `src/debug/DebugTools.ts`. Do not read the crypto module bodies: the module contracts give
+  their exported surface and the `12/12` gate proves them.
 - [Troubleshooting](../spec/troubleshooting.md) on failure. Do not construct synthetic fixtures or
   dispatch inputs.
 

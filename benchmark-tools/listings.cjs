@@ -13,7 +13,7 @@ const TOOL_DIR = __dirname;
 const MANIFEST_PATH = path.join(TOOL_DIR, 'listings.json');
 const GROUPS = ['scaffold', 'crypto', 'network'];
 // Plan revision with which this listing manifest is synchronized.
-const PLAN_REVISION = '12';
+const PLAN_REVISION = '14';
 
 // path -> { group, source }. `source` is relative to the repository root.
 const LISTINGS = [

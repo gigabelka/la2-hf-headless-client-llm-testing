@@ -1,4 +1,4 @@
-<!-- Retained specification snapshot derived from plan revision 4 (commit 275a53b); amended in plan revision 12. PLAN.md is authoritative on conflicts. -->
+<!-- Retained specification snapshot derived from plan revision 4 (commit 275a53b); amended in plan revision 14. PLAN.md is authoritative on conflicts. -->
 
 # TEST PROMPT — Build a Headless Lineage 2 Auto-Login Client (Node.js 24.21.0 + TypeScript)
 

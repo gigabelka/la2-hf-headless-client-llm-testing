@@ -40,7 +40,7 @@ planRevision + toolPolicy + toolsRevision + cachePolicy
 + Node.js + npm + OS + model + serverSettingsHash
 ```
 
-The current `plan-revision` is `13`. Record it as `plan-revision: 13`. For `fixed`,
+The current `plan-revision` is `14`. Record it as `plan-revision: 14`. For `fixed`,
 `tools-revision` is the value of `benchmark-tools/VERSION` copied into the run; for `generated`,
 record the revision and hash of the verified generated tool set per
 [stage 01](docs/stages/01-tools.md#generated-tools-control). The retained specification snapshot
@@ -162,7 +162,8 @@ These are clarifications of the existing gates, not changes to run scoring.
 
 ## Reading map
 
-Read this index and the stage you are executing. Under `tool-policy: fixed`, do not read or copy the
+Read this index and the stage files for stages 00-08 in one batch before stage 00; the stage you
+are executing governs. Under `tool-policy: fixed`, do not read or copy the
 17 fenced listing bodies. Read the prose and tables in mixed sections (such as the opcode map
 and setup); inspect the extracted files in the run directory when code is needed. [`listings.cjs`](benchmark-tools/listings.cjs) writes them from
 [`setup.md`](docs/spec/setup.md), [`opcodes.md`](docs/spec/opcodes.md), and
@@ -172,7 +173,12 @@ and setup); inspect the extracted files in the run directory when code is needed
 while implementing the FSMs. Use the [stage 04 reading list](docs/stages/04-fsm.md#read) for
 the specific FSM prose ranges in the mixed listings document. Read [troubleshooting](docs/spec/troubleshooting.md) only on failure.
 Do not construct synthetic fixtures or dispatch inputs. Use `Grep` for a single value; do not load
-the whole specification.
+the whole specification. Issue every read of a stage's list in a single step. Use the
+[stage 02](docs/stages/02-scaffold.md#extract-and-compare) and
+[stage 04](docs/stages/04-fsm.md#read) lists for specification ranges. Do not read crypto module
+bodies or `benchmark-tools/launcher.cjs` source: the
+[stage 01 evidence schema](docs/stages/01-tools.md#fixed-tool-gate) and the
+[stage 06 example](docs/stages/06-review.md#verdict) define the evidence files.
 
 ## Comparing the modes
 

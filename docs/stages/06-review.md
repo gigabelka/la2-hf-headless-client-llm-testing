@@ -30,6 +30,12 @@ Start the [review round timer](00-run-scope.md#timing) just before dispatch and 
 interval when the verdict returns. Record the handoff separately. If the runtime does not
 expose reviewer input/output usage, mark each missing count `unavailable` with the reason.
 
+After dispatch, wait for the verdict in the same turn: block or poll on the reviewer until it
+returns. Do not end the turn, hand control back, or post a progress summary while the review is
+running; a background reviewer may be stopped when the turn ends. If the reviewer is stopped or
+returns no verdict, dispatch a fresh first-round review; if no reviewer is available, apply the
+`BLOCKED` rule under [Verdict](#verdict).
+
 ## Review
 
 Compare the supplied identity with the original local evidence and check that all required
@@ -37,10 +43,25 @@ results are present. Use the saved listing, crypto, build, and import-check resu
 re-extract the listings, reread their fenced bodies under `fixed`, or rerun fresh checks.
 Open detailed output if evidence is missing, stale, or contradictory.
 
+Read only what the checklist needs, in one batch:
+
+- the four authored files and the saved evidence;
+- [module contracts](../spec/contracts.md), [packet pipeline](../spec/pipeline.md),
+  [timeouts](../spec/timeouts.md), [login protocol](../spec/protocol-login.md), and
+  [game protocol](../spec/protocol-game.md);
+- the [opcode map](../spec/opcodes.md) prose (L1-56) for both direction maps;
+- the [stage 04 invariants](04-fsm.md#invariants) and the two `listings.md` prose ranges named
+  in its [reading list](04-fsm.md#read);
+- the extracted `src/types.ts`, `src/debug/DebugTools.ts`, `src/net/PacketReader.ts`,
+  `src/net/PacketWriter.ts`, and `src/net/Connection.ts` when a check needs their API.
+
+Do not read `PLAN.md`, the other stage files, fenced listing bodies, or crypto module bodies:
+the checklist, the module contracts, and the saved `12/12` cover them.
+
 On the first round, apply all applicable [l2-guardrails](../../.claude/skills/l2-guardrails/SKILL.md).
 Focus manual inspection on behavior not proven by local checks: framing and decryption,
 login/game transitions and edge branches, timers/cleanup, reporting, and secret handling.
-Read the relevant specification sections, not the whole specification. Explicitly verify every
+Explicitly verify every
 [stage 04 invariant](04-fsm.md#invariants), including the unknown budget (including non-ping
 `0xFE`), `statePath` and watchdog notes, ordered PASS artifacts, block alignment in all login
 states, and the remaining-byte check before each fixed-width read or skip.

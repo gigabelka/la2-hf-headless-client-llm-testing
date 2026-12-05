@@ -38,6 +38,12 @@ Under `fixed`, read the prose and tables in [setup](../spec/setup.md),
 the extracted files, not the fenced listing bodies. Normalize only line endings when comparing.
 Never overwrite an existing file.
 
+Read this stage's inputs in one batch: [setup](../spec/setup.md) at L1-88, L119-160, and
+L184-258 (the prose around the `package.json`, `tsconfig.json`, and `.env.example` listings;
+`prepare` extracts the fenced bodies), plus the extracted `src/types.ts`, `.env.example`,
+`package.json`, and `tsconfig.json`. If the headings have moved, locate the prose with `Grep`
+on `^#{1,3} ` headings and fence lines.
+
 ## Recovering from a failed fixed prepare
 
 `prepare` may extract files before an install, child-process, or typecheck failure. Extraction
@@ -47,7 +53,8 @@ refuses to overwrite existing files, so do not simply rerun it in a partially po
   sanitized cause. Confirm the previous child processes have exited before any retry. If their
   state is unknown or the required approval was denied, stop and report `BLOCKED`.
 - After correcting the cause, use the same directory only if you confirmed that the failed
-  command wrote no run artifacts. Otherwise, create a fresh empty run directory and repeat fixed
+  command wrote no run artifacts; an empty `evidence/` directory is not a run artifact.
+  Otherwise, create a fresh empty run directory and repeat fixed
   tool setup and `prepare` there with any required command approval. Do not delete the failed
   files or use them as client inputs for the new directory.
 - Record both attempts, the directory change if any, and the effective cache policy in the

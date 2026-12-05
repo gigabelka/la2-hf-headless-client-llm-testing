@@ -63,7 +63,9 @@ If `Get-CimInstance` is denied while collecting OS metadata, record `[System.Env
 and identify it as the source. A denied active-client query instead leaves the gate unpassed.
 
 If the runner is already known to require approval for a stage command, request it upfront for
-that specific command, after its prerequisites are met. Do not combine approvals across local
+that specific command, after its prerequisites are met. Once one command in the table above has
+failed from the sandbox restriction, every remaining command in the table is known to require
+approval for the rest of the run, `gate` included. Do not combine approvals across local
 acceptance, independent review, the gate, and live authorization. Otherwise, record the failed
 command and output. If the restriction is confirmed and the process
 state is known, retry the affected command once through the platform's explicit, one-shot

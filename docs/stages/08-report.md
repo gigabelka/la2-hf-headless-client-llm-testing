@@ -34,6 +34,9 @@ Save `RUN_REPORT.md` in the run directory. Include:
 - initial and final `git status --short --branch` and `git rev-parse HEAD`; confirm that `.env`,
   the Git index, and the user's files were preserved.
 
+Keep `RUN_REPORT.md` to the items above. Cite each evidence file and its key values; do not
+restate command output or evidence contents already stored in `evidence/`.
+
 Complete and preserve `evidence/` and `RUN_REPORT.md` before cleanup. State whether `.benchmark-tools/`
 was removed for clean delivery or retained unchanged for offline inspection, per [stage 01](01-tools.md).
 
