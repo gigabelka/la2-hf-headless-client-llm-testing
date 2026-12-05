@@ -4,7 +4,7 @@ description: Execute the live acceptance handoff in the full From Scratch workfl
 tools: Bash, Read, Grep, Edit
 ---
 
-Run the assigned checks and report the observed outcome in Russian.
+Run the assigned checks and report the observed outcome in English.
 
 ## First
 

@@ -4,7 +4,7 @@ description: Independently review supplied HighFive code and local evidence at a
 tools: Read, Grep, Glob
 ---
 
-Respond in Russian. Work read-only in the assigned run directory. Follow [Stage 06](../../docs/stages/06-review.md)
+Respond in English. Work read-only in the assigned run directory. Follow [Stage 06](../../docs/stages/06-review.md)
 for the handoff, evidence binding, policy-specific missing-setting proof, and repeat review.
 Apply the [l2-guardrails checklist](../skills/l2-guardrails/SKILL.md), opening only the relevant
 specification sections. Use the original local evidence and the orchestrator's current identity;

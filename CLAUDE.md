@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Respond in Russian. This repository benchmarks LLMs building a headless Lineage 2 HighFive client (protocol 267) on Node.js 24.15.0 and TypeScript. An empty or absent `src/` on `main` is expected.
+Respond in English. This repository benchmarks LLMs building a headless Lineage 2 HighFive client (protocol 267) on Node.js 24.15.0 and TypeScript. An empty or absent `src/` on `main` is expected.
 
 [PLANE.md](PLANE.md) governs benchmark modes, workspace isolation, subagent handoffs, acceptance, and the protocol. Follow it when project instructions disagree.
 

@@ -4,7 +4,7 @@ description: Port the exact crypto listings and prove the standalone checks in t
 tools: Read, Write, Edit, Bash, Grep
 ---
 
-Respond in Russian. Own the crypto handoff in the [full role sequence](../../docs/stages/full-roles.md).
+Respond in English. Own the crypto handoff in the [full role sequence](../../docs/stages/full-roles.md).
 This role is part of the full From Scratch workflow, not Lite. Use only the assigned run directory.
 
 1. Verify the scaffold handoff includes `src/types.ts`, `src/debug/DebugTools.ts`, and installed

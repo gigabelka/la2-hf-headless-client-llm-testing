@@ -1,30 +1,30 @@
 # Headless Lineage 2 Client
 
-Бенчмарк для LLM по созданию клиента Lineage 2 HighFive (протокол `267`) на TypeScript. Целевая версия Node.js — 24.15.0. Клиент авторизуется, входит в мир выбранным персонажем, печатает `IN_GAME` и остаётся на связи 10 секунд, отвечая на пинги.
+A benchmark for LLMs building a Lineage 2 HighFive client (protocol `267`) in TypeScript. The target Node.js version is 24.15.0. The client authenticates, enters the world with the selected character, prints `IN_GAME`, and stays connected for 10 seconds, answering pings.
 
-В benchmark-приёмке после `IN_GAME` клиент должен оставаться подключённым 10 секунд (live entry dwell), после чего лаунчер останавливает процесс и подтверждает очистку. Самостоятельная дымовая проверка длится те же 10 секунд после входа. Если нужно **войти и оставить персонажа онлайн**, используйте [постоянное подключение](PLANE.md#persistent-server-session): этот режим не отключает клиент по таймеру и требует поддержки `--stay-online` в выбранной сборке.
+In benchmark acceptance, the client must stay connected for 10 seconds after `IN_GAME` (the live entry dwell), after which the launcher stops the process and confirms cleanup. The standalone smoke check lasts the same 10 seconds after entry. If you need to **log in and keep the character online**, use the [persistent server session](PLANE.md#persistent-server-session): this mode does not stop the client on a timer and requires `--stay-online` support in the selected build.
 
-## Прогон
+## Run
 
-Откройте репозиторий в LLM-агенте и отправьте этот промпт из корня проекта.
+Open the repository in an LLM agent and send this prompt from the project root.
 
-> Собери с нуля headless-клиент Lineage 2 HighFive по `PLANE.md` в режиме From Scratch Lite с `tool-policy: fixed`. Работай в отдельном каталоге прогона, выполни локальные проверки, независимое ревью и реальное подключение к серверу.
+> Build a headless Lineage 2 HighFive client from scratch following `PLANE.md` in From Scratch Lite mode with `tool-policy: fixed`. Work in a separate run directory, complete the local checks, obtain the independent review, and connect live to the server.
 
-- По умолчанию действует **From Scratch Lite** с одним исполнителем, фиксированными версионированными инструментами, автоматическими проверками и одним независимым ревью. Режим с генерацией инструментов (`tool-policy: generated`) — контрольный и относится к отдельной серии. Для полной цепочки субагентов запросите **From Scratch**. Результаты режимов сравнивайте по [правилам эксперимента](PLANE.md#comparing-the-modes).
-- В `main` лежат материалы бенчмарка. Новый клиент и кеш npm размещаются в отдельном каталоге прогона. [Порядок этапов](PLANE.md#stage-order) · [Подготовка каркаса](docs/stages/02-scaffold.md)
-- По умолчанию агент копирует [`benchmark-tools/`](benchmark-tools/README.md) в каталог прогона и запускает `launcher.cjs selftest`. Для нового клиента обязательна живая приёмка собранного `dist/index.js`: `launcher.cjs live <run> --mode dist` должна напечатать `IN_GAME` и удержать соединение 10 секунд. [Политика инструментов](docs/stages/01-tools.md) · [Критерии приёмки](docs/stages/05-local-acceptance.md)
-- Не читайте листинги вручную: `listings.cjs extract` пишет 17 файлов из `docs/spec/`.
-- Для входа с сохранением сессии используйте [постоянное подключение](.claude/skills/run/SKILL.md#persistent-server-session), для проверки на 10 секунд — [дымовой запуск](.claude/skills/run/SKILL.md#standalone-run).
+- **From Scratch Lite** is the default: one executor, fixed versioned tools, automated checks, and one independent review. The mode with generated tools (`tool-policy: generated`) is a control and belongs to a separate series. For the full chain of subagents, request **From Scratch**. Compare the results of the modes by the [experiment rules](PLANE.md#comparing-the-modes).
+- `main` holds the benchmark materials. The new client and the npm cache are placed in a separate run directory. [Stage order](PLANE.md#stage-order) · [Scaffold stage](docs/stages/02-scaffold.md)
+- By default the agent copies [`benchmark-tools/`](benchmark-tools/README.md) into the run directory and runs `launcher.cjs selftest`. A new client requires live acceptance of the built `dist/index.js`: `launcher.cjs live <run> --mode dist` must print `IN_GAME` and hold the connection for 10 seconds. [Tool policy](docs/stages/01-tools.md) · [Acceptance criteria](docs/stages/05-local-acceptance.md)
+- Do not read the listings by hand: `listings.cjs extract` writes 17 files from `docs/spec/`.
+- To log in and keep the session, use the [persistent server session](.claude/skills/run/SKILL.md#persistent-server-session); for a 10-second check, use the [standalone run](.claude/skills/run/SKILL.md#standalone-run).
 
-## CI готового клиента
+## CI for a finished client
 
-В каталоге клиента с готовым `package-lock.json` и настройкой `compilerOptions.noEmitOnError: true` в `tsconfig.json` запускайте
+In the client directory, with a ready `package-lock.json` and `compilerOptions.noEmitOnError: true` set in `tsconfig.json`, run
 
 ```sh
 npm ci && npm run selftest && npm run build
 ```
 
-Сохраняйте между запусками каталог, который возвращает `npm config get cache`. Команда
-`npm ci` устанавливает зависимости по lockfile, а `tsc` проверяет типы и выпускает JavaScript
-только при успешной проверке. Для обоих режимов From Scratch действует полный набор команд из
-[локальной приёмки](docs/stages/05-local-acceptance.md) и [живой приёмки](docs/stages/07-live.md).
+Keep the directory returned by `npm config get cache` between runs. The `npm ci` command installs
+the dependencies from the lockfile, and `tsc` checks the types and emits JavaScript only when the
+check passes. Both From Scratch modes use the full command set from
+[local acceptance](docs/stages/05-local-acceptance.md) and [live acceptance](docs/stages/07-live.md).

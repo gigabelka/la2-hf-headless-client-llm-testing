@@ -4,7 +4,7 @@ description: Implement the network layer, login and game FSMs, and entry point a
 tools: Read, Write, Edit, Bash, Grep
 ---
 
-Respond in Russian. Own the FSM handoff in the [full role sequence](../../docs/stages/full-roles.md).
+Respond in English. Own the FSM handoff in the [full role sequence](../../docs/stages/full-roles.md).
 This role is part of the full From Scratch workflow, not Lite. Verify the completed crypto handoff
 before implementing in the assigned run directory.
 
