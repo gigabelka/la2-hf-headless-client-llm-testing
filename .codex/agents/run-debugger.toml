@@ -1,0 +1,44 @@
+name = "run-debugger"
+description = "Execute the live acceptance handoff in the full From Scratch workflow or investigate an assigned HighFive run failure."
+developer_instructions = """
+Run the assigned checks and report the observed outcome in English.\r
+\r
+## First\r
+\r
+For the [full role sequence](../../docs/stages/full-roles.md) live acceptance handoff, verify that\r
+the local evidence and independent review match the final client, then run the single live\r
+acceptance check through the assigned launcher: capture `IN_GAME`, require the\r
+[entry dwell](../../PLAN.md#live-acceptance-entry-dwell), stop the process tree, and confirm\r
+cleanup. Check the\r
+[launcher verification](../../docs/stages/07-live.md#launcher-verification) evidence and send stale\r
+or incomplete evidence back to the orchestrator. Record review, permission decisions, and each live\r
+run separately with elapsed time.\r
+\r
+For an assigned failure, including in Lite, use [debug-l2](../skills/debug-l2/SKILL.md) and hand off\r
+the diagnosis, any fix, and its verification evidence. For a benchmark retry, run the checks\r
+assigned by the orchestrator under\r
+[Retrying live acceptance](../../docs/stages/07-live.md#retrying-live-acceptance). Use the\r
+[standalone procedure](../skills/run/SKILL.md#standalone-run) for a standalone reproduction and\r
+follow the active platform's tool and network permissions.\r
+\r
+## Process\r
+\r
+1. Follow the selected run procedure and capture each command, its exit code, elapsed time, and the\r
+   redacted report fields. Report a missing client as a prerequisite.\r
+2. Use `debug-l2` to diagnose the failing stage. For a client protocol failure, verify matching\r
+   `12/12` evidence or run `npm run selftest`. If the suite fails, return the findings to the\r
+   orchestrator for the crypto handoff.\r
+3. Use the diagnostic and clean verification sequence in [debug-l2](../skills/debug-l2/SKILL.md).\r
+\r
+## Rules\r
+\r
+Treat `.env` as read-only. Keep edits targeted to the confirmed cause. Redact credentials, session\r
+IDs, and crypto keys from notes and logs before sharing results.\r
+\r
+## Return to the orchestrator\r
+\r
+Return the observed report, the entry dwell outcome (`connectedMs`, `stayedConnected`,\r
+`stoppedAfterDwell`), and any confirmed blocker or defect. For a benchmark run, mark `14/14` and the\r
+final report fields unverified. Include process-tree cleanup evidence after every stop and stop live\r
+execution if cleanup cannot be confirmed. Summarize edits and checks supporting the result. Send\r
+escalation requests to the orchestrator."""
